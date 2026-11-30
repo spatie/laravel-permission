@@ -8,6 +8,7 @@ use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Tests\TestSupport\TestModels\TestRolePermissionsEnum;
 use Spatie\Permission\Tests\TestSupport\TestModels\User;
 use Spatie\Permission\Tests\TestSupport\TestModels\WildcardPermission;
+use Spatie\Permission\WildcardPermission as BaseWildcardPermission;
 
 it('can check wildcard permission', function () {
     app('config')->set('permission.enable_wildcard_permission', true);
@@ -330,3 +331,61 @@ it('throws exception when permission id not exists', function () {
     expect(fn () => $user->hasPermissionTo(6))
         ->toThrow(PermissionDoesNotExist::class);
 });
+
+it('builds the expected wildcard index', function () {
+    app('config')->set('permission.enable_wildcard_permission', true);
+
+    $user = User::create(['email' => 'user@test.com']);
+
+    $user->givePermissionTo([
+        Permission::create(['name' => 'posts.create,edit.own']),
+        Permission::create(['name' => 'news.*']),
+    ]);
+
+    expect((new BaseWildcardPermission($user))->getIndex())->toBe([
+        'web' => [
+            'posts' => [
+                'create' => ['own' => ['' => true]],
+                'edit' => ['own' => ['' => true]],
+            ],
+            'news' => ['*' => ['' => true]],
+        ],
+    ]);
+});
+
+it('preserves deep wildcard permission boundaries with multiple subparts', function (string $wildcardClass) {
+    app('config')->set('permission.enable_wildcard_permission', true);
+    app('config')->set('permission.wildcard_permission', $wildcardClass);
+
+    $user = User::create(['email' => 'user@test.com']);
+
+    $delimiters = [
+        '.' => $wildcardClass::PART_DELIMITER,
+        ',' => $wildcardClass::SUBPART_DELIMITER,
+        '*' => $wildcardClass::WILDCARD_TOKEN,
+    ];
+
+    $user->givePermissionTo(Permission::create([
+        'name' => strtr('tenant,team.project,invoice.read,write.*.region.eu,us.owner.active.v1.detail', $delimiters),
+    ]));
+
+    foreach ([
+        'tenant.project.read.123.region.eu.owner.active.v1.detail' => true,
+        'team.invoice.write.456.region.us.owner.active.v1.detail' => true,
+        'team.project.read.123.region.us.owner.active.v1.detail.extra' => true,
+        'tenant.invoice.write.123.region.eu.owner.active.v1.detail' => true,
+        'other.project.read.123.region.eu.owner.active.v1.detail' => false,
+        'tenant.other.read.123.region.eu.owner.active.v1.detail' => false,
+        'tenant.project.delete.123.region.eu.owner.active.v1.detail' => false,
+        'tenant.project.read.123.region.uk.owner.active.v1.detail' => false,
+        'tenant.project.read.123.region.eu.owner.inactive.v1.detail' => false,
+        'tenant.project.read.123.region.eu.owner.active.v2.detail' => false,
+        'tenant.project.read.123.region.eu.owner.active.v1' => false,
+    ] as $permission => $expected) {
+        expect($user->hasPermissionTo(strtr($permission, $delimiters)))->toBe($expected);
+        expect($user->hasPermissionTo(strtr($permission, $delimiters), 'api'))->toBeFalse();
+    }
+})->with([
+    'default delimiters' => BaseWildcardPermission::class,
+    'custom delimiters' => WildcardPermission::class,
+]);
