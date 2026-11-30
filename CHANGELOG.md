@@ -2,6 +2,17 @@
 
 All notable changes to `laravel-permission` will be documented in this file
 
+## 8.5.2 - 2026-11-30
+
+### Performance
+
+- Avoid duplicate recursion when building the wildcard permission index. A permission with ten dot-separated segments now needs 11 recursive calls instead of 2,047. Thanks to @shalinidevi-dev in #2995.
+- Preserve wildcard authorization results, including nested parts, comma-separated subparts, guard isolation, and custom delimiters. Add coverage for allowed and denied deep permission checks.
+
+No breaking changes or dependency requirement changes.
+
+**Full Changelog**: https://github.com/spatie/laravel-permission/compare/8.5.1...8.5.2
+
 ## 8.5.1 - 2026-11-26
 
 ### Fixed
@@ -134,6 +145,7 @@ hasAnyRole("'writer|admin'")     // same
 hasAnyRole('"writer|admin"')     // same
 hasAnyRole("'writer|admin")      // changed: mismatched apostrophe is removed
 hasAnyRole("'writer|admin\"")    // changed: mismatched quote is removed
+
 
 
 
@@ -1467,6 +1479,7 @@ The following changes are not "breaking", but worth making the updates to your a
 
 
 
+
 ```
 1. Also this is a good time to point out that now with v2.25.0 and v2.26.0 most permission-cache-reset scenarios may no longer be needed in your app, so it's worth reviewing those cases, as you may gain some app speed improvement by removing unnecessary cache resets.
 
@@ -1514,6 +1527,7 @@ The following changes are not "breaking", but worth making the updates to your a
 @elserole('roleB')
  // user hasRole 'roleB' but not 'roleA'
 @endrole
+
 
 
 
