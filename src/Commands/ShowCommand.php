@@ -53,26 +53,25 @@ class ShowCommand extends Command
             )->prepend($permission)
             );
 
+            $roleNames = $roles->keys()->map(function ($val) {
+                $name = explode('_', $val);
+                array_pop($name);
+
+                return implode('_', $name);
+            })->prepend(new TableCell(''))->toArray();
+
+            $headers = $roleNames;
+
             if ($teamsEnabled) {
-                $teams = $roles->groupBy($team_key)->values()->map(
-                    fn ($group, $id) => new TableCell('Team ID: '.($id ?: 'NULL'), ['colspan' => $group->count()])
-                );
+                // groupBy() keys each group by its team id ('' for global roles).
+                $teams = $roles->groupBy($team_key)->map(
+                    fn ($group, $id) => new TableCell('Team ID: '.($id === '' ? 'NULL' : $id), ['colspan' => $group->count()])
+                )->values()->prepend(new TableCell(''))->toArray();
+
+                $headers = [$teams, $roleNames];
             }
 
-            $this->table(
-                array_merge(
-                    isset($teams) ? $teams->prepend(new TableCell(''))->toArray() : [],
-                    $roles->keys()->map(function ($val) {
-                        $name = explode('_', $val);
-                        array_pop($name);
-
-                        return implode('_', $name);
-                    })
-                        ->prepend(new TableCell(''))->toArray(),
-                ),
-                $body->toArray(),
-                $style
-            );
+            $this->table($headers, $body->toArray(), $style);
         }
 
         return self::SUCCESS;

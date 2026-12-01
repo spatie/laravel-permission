@@ -264,6 +264,17 @@ it('can give and revoke multiple permissions', function () {
     expect($this->testUserRole->permissions()->count())->toEqual(0);
 });
 
+it('can revoke an array of permissions given by uuid', function () {
+    $articles = app(PermissionContract::class)::findByName('edit-articles');
+    $news = app(PermissionContract::class)::findByName('edit-news');
+
+    $this->testUserRole->givePermissionTo(['edit-articles', 'edit-news', 'edit-blog']);
+
+    $this->testUserRole->revokePermissionTo([$articles->getKey(), $news->getKey()]);
+
+    expect($this->testUserRole->fresh()->getPermissionNames()->all())->toBe(['edit-blog']);
+});
+
 it('can give and revoke permissions models array', function () {
     $models = [app(PermissionContract::class)::where('name', 'edit-articles')->first(), app(PermissionContract::class)::where('name', 'edit-news')->first()];
 

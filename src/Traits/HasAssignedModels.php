@@ -80,16 +80,24 @@ trait HasAssignedModels
 
     /**
      * Build a morphedByMany relation pointing to a specific model class.
+     *
+     * With teams enabled, the relation only covers assignments in the current team.
      */
     protected function relationForModel(string $modelClass): MorphToMany
     {
-        return $this->morphedByMany(
+        $relation = $this->morphedByMany(
             $modelClass,
             'model',
             Config::modelHasRolesTable(),
             app(PermissionRegistrar::class)->pivotRole,
             Config::morphKey(),
         );
+
+        if (! Config::teamsEnabled()) {
+            return $relation;
+        }
+
+        return $relation->wherePivot(Config::teamForeignKey(), getPermissionsTeamId());
     }
 
     /**
@@ -144,6 +152,10 @@ trait HasAssignedModels
     {
         return $this->getConnection()
             ->table(Config::modelHasRolesTable())
-            ->where(app(PermissionRegistrar::class)->pivotRole, $this->getKey());
+            ->where(app(PermissionRegistrar::class)->pivotRole, $this->getKey())
+            ->when(
+                Config::teamsEnabled(),
+                fn (Builder $query) => $query->where(Config::teamForeignKey(), getPermissionsTeamId())
+            );
     }
 }
