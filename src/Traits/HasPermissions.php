@@ -29,8 +29,6 @@ trait HasPermissions
 
     private ?string $wildcardClass = null;
 
-    private array $wildcardPermissionsIndex;
-
     public static function bootHasPermissions(): void
     {
         static::deleting(function ($model) {
@@ -496,7 +494,7 @@ trait HasPermissions
     /**
      * Revoke the given permission(s).
      *
-     * @param  Permission|Permission[]|string|string[]|BackedEnum  $permission
+     * @param  Permission|Permission[]|string|string[]|int|int[]|BackedEnum  $permission
      * @return $this
      */
     public function revokePermissionTo($permission): static
@@ -545,7 +543,16 @@ trait HasPermissions
         if (is_array($permissions)) {
             $permissions = array_map(fn ($permission) => $permission instanceof Permission ? $permission->name : enum_value($permission), $permissions);
 
-            return $this->getPermissionClass()::whereIn('name', $permissions)
+            [$ids, $names] = collect($permissions)
+                ->partition(fn ($permission) => is_int($permission) || PermissionRegistrar::isUid($permission));
+
+            $permissionClass = $this->getPermissionClass();
+
+            return $permissionClass::query()
+                ->where(fn (Builder $query) => $query
+                    ->whereIn('name', $names->all())
+                    ->orWhereIn((new $permissionClass)->getKeyName(), $ids->all())
+                )
                 ->whereIn('guard_name', $this->getGuardNames())
                 ->get();
         }

@@ -214,6 +214,24 @@ it('can show roles by teams', function () {
     expect($output)->toMatch('/\|\s+\|\s+testRole\s+\|\s+testRole_2\s+\|\s+testRole_Team\s+\|\s+testRole_Team\s+\|/');
 });
 
+it('shows team ids and aligns permissions with roles when showing roles by teams', function () {
+    $this->setUpTeams();
+
+    Role::create(['name' => 'team-5-role', 'team_test_id' => 5])->givePermissionTo('edit-articles');
+    Role::create(['name' => 'team-9-role', 'team_test_id' => 9]);
+
+    Artisan::call('permission:show', ['guard' => 'web']);
+
+    $output = Artisan::output();
+
+    // Team ids and role names are separate header rows.
+    expect($output)->toMatch('/^\|\s+\|\s+Team ID: NULL\s+\|\s+Team ID: 5\s+\|\s+Team ID: 9\s+\|$/m');
+    expect($output)->toMatch('/^\|\s+\|\s+testRole\s+\|\s+testRole2\s+\|\s+team-5-role\s+\|\s+team-9-role\s+\|$/m');
+
+    // The permission is marked under the role that has it.
+    expect($output)->toMatch('/^\|\s+edit-articles\s+\|\s+·\s+\|\s+·\s+\|\s+✔\s+\|\s+·\s+\|$/m');
+});
+
 it('can respond to about command with default', function () {
     app(PermissionRegistrar::class)->initializeCache();
 
