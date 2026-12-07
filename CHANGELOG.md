@@ -2,6 +2,17 @@
 
 All notable changes to `laravel-permission` will be documented in this file
 
+## 8.5.3 - 2026-12-07
+
+### Documentation
+
+- Document the existing `permission:assign-role` command, including argument order, custom user models, guard selection and compatibility, role creation, and the `--team-id` option. Thanks to @dakiquang in #2998.
+- Correct a timestamp documentation typo and the contributors link in the README (#2989).
+
+Documentation only. No runtime, dependency, or breaking changes.
+
+**Full Changelog**: https://github.com/spatie/laravel-permission/compare/8.5.2...8.5.3
+
 ## 8.5.2 - 2026-11-30
 
 ### Performance
@@ -145,6 +156,7 @@ hasAnyRole("'writer|admin'")     // same
 hasAnyRole('"writer|admin"')     // same
 hasAnyRole("'writer|admin")      // changed: mismatched apostrophe is removed
 hasAnyRole("'writer|admin\"")    // changed: mismatched quote is removed
+
 
 
 
@@ -1480,6 +1492,7 @@ The following changes are not "breaking", but worth making the updates to your a
 
 
 
+
 ```
 1. Also this is a good time to point out that now with v2.25.0 and v2.26.0 most permission-cache-reset scenarios may no longer be needed in your app, so it's worth reviewing those cases, as you may gain some app speed improvement by removing unnecessary cache resets.
 
@@ -1527,6 +1540,7 @@ The following changes are not "breaking", but worth making the updates to your a
 @elserole('roleB')
  // user hasRole 'roleB' but not 'roleA'
 @endrole
+
 
 
 
