@@ -72,7 +72,9 @@ it('returns the teams a user belongs to via the teams relation', function () {
     expect($teams->pluck('id')->all())->toEqualCanonicalizing([1, 2]);
 });
 
-it('runs callbacks in another team context and restores the original context', function () {
+it('isolates roles and permissions and restores them after callbacks', function (bool $wildcards, bool $throws) {
+    config()->set('permission.enable_wildcard_permission', $wildcards);
+
     Team::create(['id' => 1, 'name' => 'Team One']);
     Team::create(['id' => 2, 'name' => 'Team Two']);
 
@@ -80,39 +82,71 @@ it('runs callbacks in another team context and restores the original context', f
 
     setPermissionsTeamId(1);
     $user->assignRole('testRole');
-    $user->load('roles');
+    $user->givePermissionTo('edit-articles');
 
     setPermissionsTeamId(2);
-    Role::create(['name' => 'team-two-role']);
-    $user->assignRole('team-two-role');
+    $role = Role::create(['name' => 'team-two-role']);
+    $role->givePermissionTo('edit-blog');
+    $user->assignRole($role);
+    $user->givePermissionTo('edit-news');
 
     setPermissionsTeamId(1);
+    $user->unsetRelation('roles')->unsetRelation('permissions');
 
-    $roleNames = runOnAnotherTeam(2, $user, function () use ($user) {
-        $user->load('roles');
+    expect($user->hasRole('testRole'))->toBeTrue()
+        ->and($user->hasPermissionTo('edit-articles'))->toBeTrue()
+        ->and($user->hasPermissionTo('edit-news'))->toBeFalse()
+        ->and($user->hasPermissionTo('edit-blog'))->toBeFalse();
 
-        return $user->roles->pluck('name')->all();
-    });
+    $exception = new RuntimeException('Callback failed');
+    $callback = function () use ($user, $throws, $exception) {
+        expect(getPermissionsTeamId())->toBe(2)
+            ->and($user->hasRole('team-two-role'))->toBeTrue()
+            ->and($user->hasRole('testRole'))->toBeFalse()
+            ->and($user->hasPermissionTo('edit-news'))->toBeTrue()
+            ->and($user->hasPermissionTo('edit-blog'))->toBeTrue()
+            ->and($user->hasPermissionTo('edit-articles'))->toBeFalse();
 
-    expect($roleNames)->toBe(['team-two-role'])
-        ->and(getPermissionsTeamId())->toBe(1);
+        if ($throws) {
+            throw $exception;
+        }
 
-    $user->load('roles');
+        return 'callback result';
+    };
 
-    expect($user->roles->pluck('name')->all())->toBe(['testRole']);
-});
+    if ($throws) {
+        expect(fn () => runOnAnotherTeam(2, $user, $callback))->toThrow($exception);
+    } else {
+        expect(runOnAnotherTeam(2, $user, $callback))->toBe('callback result');
+    }
 
-it('accepts a team model instance', function () {
+    expect(getPermissionsTeamId())->toBe(1)
+        ->and($user->hasRole('testRole'))->toBeTrue()
+        ->and($user->hasRole('team-two-role'))->toBeFalse()
+        ->and($user->hasPermissionTo('edit-articles'))->toBeTrue()
+        ->and($user->hasPermissionTo('edit-news'))->toBeFalse()
+        ->and($user->hasPermissionTo('edit-blog'))->toBeFalse();
+})->with([false, true])->with([false, true]);
+
+it('accepts team models and restores nested and null contexts', function () {
     Team::create(['id' => 1, 'name' => 'Team One']);
     $team = Team::create(['id' => 2, 'name' => 'Team Two']);
-    setPermissionsTeamId(1);
+    setPermissionsTeamId(null);
 
-    $teamId = runOnAnotherTeam($team, $this->testUser, fn () => getPermissionsTeamId());
-    $resolvedTeam = resolveTeam($team);
+    $teamId = runOnAnotherTeam($team, $this->testUser, function () {
+        expect(getPermissionsTeamId())->toBe(2);
 
-    expect($resolvedTeam)->toBe($team)
-        ->and($teamId)->toBe(2)
-        ->and(getPermissionsTeamId())->toBe(1);
+        expect(fn () => runOnAnotherTeam(1, $this->testUser, function () {
+            expect(getPermissionsTeamId())->toBe(1);
+
+            throw new RuntimeException('Nested callback failed');
+        }))->toThrow(RuntimeException::class, 'Nested callback failed');
+
+        return getPermissionsTeamId();
+    });
+
+    expect($teamId)->toBe(2)
+        ->and(getPermissionsTeamId())->toBeNull();
 });
 
 it('rejects a model that is not the configured team model', function () {
@@ -123,40 +157,31 @@ it('rejects a model that is not the configured team model', function () {
         ->toThrow(InvalidArgumentException::class, 'The team must be an instance of the configured team model.');
 });
 
-it('validates team models through resolveTeam', function () {
-    $user = User::create(['id' => 2, 'email' => 'user2@test.com']);
-
-    expect(fn () => resolveTeam($user))
-        ->toThrow(InvalidArgumentException::class, 'The team must be an instance of the configured team model.');
-});
-
-it('restores the original team context when the callback throws', function () {
-    Team::create(['id' => 1, 'name' => 'Team One']);
-    Team::create(['id' => 2, 'name' => 'Team Two']);
-    setPermissionsTeamId(1);
-
-    expect(fn () => runOnAnotherTeam(2, $this->testUser, fn () => throw new RuntimeException('Callback failed')))
-        ->toThrow(RuntimeException::class, 'Callback failed');
-
-    expect(getPermissionsTeamId())->toBe(1);
-});
-
 it('throws when the requested team does not exist', function () {
     Team::create(['id' => 1, 'name' => 'Team One']);
 
-    expect(fn () => runOnAnotherTeam(2, $this->testUser, fn () => null))
+    $this->testUser->assignRole('testRole')->load('roles', 'permissions');
+
+    expect(fn () => runOnAnotherTeam(2, $this->testUser, fn () => throw new LogicException('Should not run')))
         ->toThrow(InvalidArgumentException::class, 'Team with ID 2 does not exist.');
+
+    expect(getPermissionsTeamId())->toBe(1)
+        ->and($this->testUser->relationLoaded('roles'))->toBeTrue()
+        ->and($this->testUser->relationLoaded('permissions'))->toBeTrue();
 });
 
-it('validates team ids through resolveTeam', function () {
-    $team = Team::create(['id' => 1, 'name' => 'Team One']);
+it('requires teams to be enabled before running a team callback', function () {
+    app(PermissionRegistrar::class)->teams = false;
 
-    expect(fn () => resolveTeam(2))
-        ->toThrow(InvalidArgumentException::class, 'Team with ID 2 does not exist.');
+    expect(fn () => runOnAnotherTeam(2, $this->testUser, fn () => null))
+        ->toThrow(TeamsNotEnabled::class);
+});
 
-    expect(resolveTeam(1))->toBeInstanceOf(Team::class)
-        ->and(resolveTeam(1)->getKey())->toBe(1)
-        ->and(resolveTeam($team))->toBe($team);
+it('requires a configured team model before running a team callback', function () {
+    app(PermissionRegistrar::class)->setTeamClass(null);
+
+    expect(fn () => runOnAnotherTeam(2, $this->testUser, fn () => null))
+        ->toThrow(TeamModelNotConfigured::class);
 });
 
 it('can scope users by team using an id', function () {

@@ -27,8 +27,11 @@ if (! function_exists('getPermissionsTeamId')) {
     }
 }
 
-if (! function_exists('resolveTeam')) {
-    function resolveTeam(int|string|Model $team): Model
+if (! function_exists('runOnAnotherTeam')) {
+    /**
+     * Run a callback within another team's context, then restore the original context.
+     */
+    function runOnAnotherTeam(int|string|Model $team, Model&Authenticatable $user, callable $callback): mixed
     {
         $teamModel = Config::teamModel();
 
@@ -37,38 +40,24 @@ if (! function_exists('resolveTeam')) {
         }
 
         $teamId = $team instanceof Model ? $team->getKey() : $team;
-        $resolvedTeam = $teamModel::query()->find($teamId);
 
-        if (! $resolvedTeam) {
+        if (! $teamModel::query()->whereKey($teamId)->exists()) {
             throw new InvalidArgumentException("Team with ID $teamId does not exist.");
         }
 
-        return $team instanceof $teamModel ? $team : $resolvedTeam;
-    }
-}
-
-if (! function_exists('runOnAnotherTeam')) {
-    /**
-     * Run a callback within another team's context.
-     *
-     * Clears loaded roles and permissions before and after the callback so
-     * they are resolved for the active team on their next access.
-     */
-    function runOnAnotherTeam(int|string|Model $team, Model&Authenticatable $user, callable $callback): mixed
-    {
-        $team = resolveTeam($team);
-        $teamId = $team->getKey();
-
+        $registrar = app(PermissionRegistrar::class);
         $currentTeam = getPermissionsTeamId();
 
         try {
             setPermissionsTeamId($teamId);
             $user->unsetRelation('roles')->unsetRelation('permissions');
+            $registrar->forgetWildcardPermissionIndex($user);
 
             return $callback();
         } finally {
             setPermissionsTeamId($currentTeam);
             $user->unsetRelation('roles')->unsetRelation('permissions');
+            $registrar->forgetWildcardPermissionIndex($user);
         }
     }
 }

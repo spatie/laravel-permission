@@ -136,6 +136,28 @@ $user->can('bar');
 // etc
 ```
 
+### Running a callback on another team
+
+Use `runOnAnotherTeam($team, $user, $callback)` to temporarily switch teams for a permission check or assignment. Pass a team ID or an instance of your configured team model, and a user model that uses `HasRoles`.
+
+This helper requires teams to be enabled and `permission.models.team` to be configured. The team must exist; an invalid model or unknown ID throws an `InvalidArgumentException` before the callback runs.
+
+```php
+use App\Models\Team;
+
+// config/permission.php: 'models' => [..., 'team' => Team::class]
+
+$canEdit = runOnAnotherTeam($team, $user, function () use ($user) {
+    return $user->can('edit-articles');
+});
+```
+
+The helper returns the callback's result. It restores the original team ID, including `null`, even if the callback throws. Exceptions still propagate to the caller, and nested calls restore their enclosing team's context.
+
+Before and after the callback, the helper clears the supplied user's loaded `roles` and `permissions` relations and wildcard permission index. Permission checks then reload data for the active team. It does not flush the shared permission cache or roll back database changes made by the callback.
+
+The active team ID is global to the current permission registrar. Only the supplied user's cached relations and wildcard index are cleared. If your callback uses other loaded user instances, you must clear their team-specific state too. The helper does not check whether the user belongs to the requested team; authorize that separately when needed.
+
 ## Defining a Super-Admin on Teams
 
 Global roles can be assigned to different teams, and `team_id` (which is the primary key of the relationships) is always required. 
