@@ -38,6 +38,34 @@ php artisan permission:create-role --team-id=1 writer
 php artisan permission:create-role writer api --team-id=1
 ```
 
+## Assigning a role to a user with Artisan Commands
+
+You can assign a role to a user by passing the role name and the user's ID. If the role does not exist yet, it is created.
+
+```bash
+php artisan permission:assign-role writer 1
+```
+
+You can specify the role's guard name as a third argument. When omitted, the role model's default guard is used. The guard must match one of the user's guards:
+
+```bash
+php artisan permission:assign-role writer 1 api
+```
+
+The command looks up the user with `App\Models\User` by default, regardless of the guard argument. If your user model lives elsewhere, pass its fully qualified class name as the fourth argument (the guard argument must then be given too):
+
+```bash
+php artisan permission:assign-role writer 1 web "App\Models\Admin"
+```
+
+With teams enabled you can assign the role within a team by adding the `--team-id` option:
+
+```bash
+php artisan permission:assign-role writer 1 --team-id=1
+```
+
+If teams are not enabled, passing `--team-id` only prints a warning and no role is assigned.
+
 ## Displaying roles and permissions in the console
 
 There is also a `show` command to show a table of roles and permissions per guard:
