@@ -230,6 +230,66 @@ it('applies the current team id when assigning models with teams enabled', funct
     expect((int) $pivot->team_test_id)->toBe(1);
 });
 
+function hasRoleInTeam(User $user, Role $role, int $teamId): bool
+{
+    setPermissionsTeamId($teamId);
+
+    return $user->fresh()->hasRole($role);
+}
+
+it('assigns models in the current team even when they have the role in another team', function () {
+    $this->setUpTeams();
+
+    $user = User::create(['email' => 'team-user@test.com']);
+
+    setPermissionsTeamId(1);
+    $this->testUserRole->assignToModels($user);
+
+    setPermissionsTeamId(2);
+    $this->testUserRole->assignToModels($user);
+
+    expect(hasRoleInTeam($user, $this->testUserRole, 1))->toBeTrue()
+        ->and(hasRoleInTeam($user, $this->testUserRole, 2))->toBeTrue();
+});
+
+it('only removes models from the current team', function () {
+    $this->setUpTeams();
+
+    $user = User::create(['email' => 'team-user@test.com']);
+
+    setPermissionsTeamId(1);
+    $user->assignRole($this->testUserRole);
+    setPermissionsTeamId(2);
+    $user->assignRole($this->testUserRole);
+
+    setPermissionsTeamId(2);
+    $this->testUserRole->removeFromModels($user);
+
+    expect(hasRoleInTeam($user, $this->testUserRole, 1))->toBeTrue()
+        ->and(hasRoleInTeam($user, $this->testUserRole, 2))->toBeFalse();
+});
+
+it('only syncs models in the current team', function () {
+    $this->setUpTeams();
+
+    $teamOneUser = User::create(['email' => 'team-one@test.com']);
+    $teamTwoUser = User::create(['email' => 'team-two@test.com']);
+    $newUser = User::create(['email' => 'new@test.com']);
+
+    setPermissionsTeamId(1);
+    $teamOneUser->assignRole($this->testUserRole);
+    setPermissionsTeamId(2);
+    $teamTwoUser->assignRole($this->testUserRole);
+
+    setPermissionsTeamId(2);
+    $this->testUserRole->syncModels([$newUser]);
+
+    expect(hasRoleInTeam($teamOneUser, $this->testUserRole, 1))->toBeTrue()
+        ->and(hasRoleInTeam($teamTwoUser, $this->testUserRole, 2))->toBeFalse()
+        ->and(hasRoleInTeam($newUser, $this->testUserRole, 2))->toBeTrue()
+        ->and(hasRoleInTeam($newUser, $this->testUserRole, 1))->toBeFalse();
+});
+
 it('uses config default_model when resolving IDs', function () {
     config()->set('permission.models.default_model', User::class);
 

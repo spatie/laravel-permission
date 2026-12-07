@@ -777,6 +777,23 @@ it('can determine that a user has exact all of the given roles', function () {
     expect($this->testUser->hasExactRoles(['testRole', 'second role', 'third role'], 'fakeGuard'))->toBeFalse();
 });
 
+it('only counts roles of the given guard when checking exact roles', function (array|string $roles, ?string $guard, bool $expected) {
+    app(Role::class)->create(['name' => 'apiRole', 'guard_name' => 'api']);
+
+    $this->testUser->assignRole('testRole');
+    $this->testUser->assignRole(app(Role::class)->findByName('apiRole', 'api'));
+
+    expect($this->testUser->hasExactRoles($roles, $guard))->toBe($expected);
+})->with([
+    'web role on web guard' => ['testRole', 'web', true],
+    'api role on api guard' => ['apiRole', 'api', true],
+    'both roles without guard' => [['testRole', 'apiRole'], null, true],
+    'one role without guard' => ['testRole', null, false],
+    'both roles on web guard' => [['testRole', 'apiRole'], 'web', false],
+    'api role on web guard' => ['apiRole', 'web', false],
+    'web role on unknown guard' => ['testRole', 'fakeGuard', false],
+]);
+
 it('can determine that a user does not have a role from another guard', function () {
     expect($this->testUser->hasRole('testAdminRole'))->toBeFalse();
 

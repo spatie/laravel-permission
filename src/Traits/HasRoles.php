@@ -462,7 +462,9 @@ trait HasRoles
         $roles = collect()->make($roles)->map(fn ($role) => $role instanceof Role ? $role->name : $role
         );
 
-        return $this->roles->count() == $roles->count() && $this->hasAllRoles($roles, $guard);
+        $assignedRoles = $guard ? $this->roles->where('guard_name', $guard) : $this->roles;
+
+        return $assignedRoles->count() == $roles->count() && $this->hasAllRoles($roles, $guard);
     }
 
     /**
