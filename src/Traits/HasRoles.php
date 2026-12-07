@@ -386,7 +386,7 @@ trait HasRoles
         }
 
         if ($roles instanceof Collection) {
-            return $roles->intersect($guard ? $this->roles->where('guard_name', $guard) : $this->roles)->isNotEmpty();
+            return $this->hasRole($roles->all(), $guard);
         }
 
         throw new TypeError('Unsupported type for $roles parameter to hasRole().');

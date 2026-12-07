@@ -713,6 +713,19 @@ it('can determine that a user has one of the given roles', function () {
     expect($this->testUser->hasAnyRole('testRole', 'role does not exist'))->toBeTrue();
 });
 
+it('can determine that a user has one of the roles in a support collection', function () {
+    $this->testUser->assignRole($this->testUserRole);
+
+    expect($this->testUser->hasRole(collect(['testRole', 'role does not exist'])))->toBeTrue();
+    expect($this->testUser->hasRole(collect(['testRole']), 'web'))->toBeTrue();
+    expect($this->testUser->hasRole(collect(['testRole']), 'admin'))->toBeFalse();
+    expect($this->testUser->hasRole(collect(['role does not exist'])))->toBeFalse();
+    expect($this->testUser->hasAnyRole(collect(['testRole'])))->toBeTrue();
+
+    expect($this->testUser->hasRole(collect([$this->testUserRole->fresh()])))->toBeTrue();
+    expect($this->testUser->hasRole(collect([$this->testAdminRole])))->toBeFalse();
+});
+
 it('can determine that a user has all of the given roles', function () {
     $roleModel = app(Role::class);
 
