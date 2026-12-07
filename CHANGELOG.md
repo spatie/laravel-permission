@@ -2,6 +2,20 @@
 
 All notable changes to `laravel-permission` will be documented in this file
 
+## 8.6.0 - 2026-12-07
+
+### Added
+
+- Add `runOnAnotherTeam($team, $user, $callback)` to run a callback in another team context and return its result. The original team ID is restored even when the callback throws, including nested calls and an original `null` context.
+- Clear the supplied user’s loaded roles, permissions, and wildcard permission index before and after the callback, so permission checks use the active team.
+- Document team-model configuration, validation, and the helper’s scope in the teams permissions guide.
+
+This is a backward-compatible feature release. Existing team helpers are unchanged. The callback helper requires teams to be enabled and a configured team model; it does not authorize team membership or roll back database writes.
+
+Thanks to @mohamedds-12 for the contribution in #2990.
+
+**Full changelog**: https://github.com/spatie/laravel-permission/compare/8.5.3...8.6.0
+
 ## 8.5.3 - 2026-12-07
 
 ### Documentation
@@ -156,6 +170,7 @@ hasAnyRole("'writer|admin'")     // same
 hasAnyRole('"writer|admin"')     // same
 hasAnyRole("'writer|admin")      // changed: mismatched apostrophe is removed
 hasAnyRole("'writer|admin\"")    // changed: mismatched quote is removed
+
 
 
 
@@ -1493,6 +1508,7 @@ The following changes are not "breaking", but worth making the updates to your a
 
 
 
+
 ```
 1. Also this is a good time to point out that now with v2.25.0 and v2.26.0 most permission-cache-reset scenarios may no longer be needed in your app, so it's worth reviewing those cases, as you may gain some app speed improvement by removing unnecessary cache resets.
 
@@ -1540,6 +1556,7 @@ The following changes are not "breaking", but worth making the updates to your a
 @elserole('roleB')
  // user hasRole 'roleB' but not 'roleA'
 @endrole
+
 
 
 
