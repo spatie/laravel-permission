@@ -422,7 +422,7 @@ class PermissionRegistrar
 
     protected function getPermissionsWithRoles(): Collection
     {
-        return $this->permissionClass::select()->with('roles')->get();
+        return Model::withoutEvents(fn () => $this->permissionClass::select()->with('roles')->get());
     }
 
     /**
