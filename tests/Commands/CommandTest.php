@@ -198,6 +198,20 @@ it('shows an error when the teams migration cannot be created', function () {
     expect(glob(database_path('migrations/*_add_teams_fields.php')))->toBeEmpty();
 });
 
+it('labels team columns with the team ids', function () {
+    config()->set('permission.teams', true);
+    app(PermissionRegistrar::class)->initializeCache();
+
+    Role::query()->delete();
+    Role::create(['name' => 'testRole_Team', 'team_test_id' => 5]);
+    Role::create(['name' => 'testRole_Team', 'team_test_id' => 9]);
+    Artisan::call('permission:show');
+
+    $output = Artisan::output();
+
+    expect($output)->toMatch('/\|\s+\|\s+Team ID: 5\s+\|\s+Team ID: 9\s+\|/');
+});
+
 it('can show roles by teams', function () {
     config()->set('permission.teams', true);
     app(PermissionRegistrar::class)->initializeCache();
