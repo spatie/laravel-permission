@@ -203,9 +203,9 @@ it('labels team columns with the team ids', function () {
     app(PermissionRegistrar::class)->initializeCache();
 
     Role::query()->delete();
-    Role::create(['name' => 'testRole_Team', 'team_test_id' => 5]);
     Role::create(['name' => 'testRole_Team', 'team_test_id' => 9]);
-    Artisan::call('permission:show');
+    Role::create(['name' => 'testRole_Team', 'team_test_id' => 5]);
+    Artisan::call('permission:show', ['guard' => 'web']);
 
     $output = Artisan::output();
 
@@ -218,13 +218,13 @@ it('can show roles by teams', function () {
 
     Role::where('name', 'testRole2')->delete();
     Role::create(['name' => 'testRole_2']);
-    Role::create(['name' => 'testRole_Team', 'team_test_id' => 1]);
-    Role::create(['name' => 'testRole_Team', 'team_test_id' => 2]); // same name different team
+    Role::create(['name' => 'testRole_Team', 'team_test_id' => 5]);
+    Role::create(['name' => 'testRole_Team', 'team_test_id' => 9]); // same name different team
     Artisan::call('permission:show');
 
     $output = Artisan::output();
 
-    expect($output)->toMatch('/\|\s+\|\s+Team ID: NULL\s+\|\s+Team ID: 1\s+\|\s+Team ID: 2\s+\|/');
+    expect($output)->toMatch('/\|\s+\|\s+Team ID: NULL\s+\|\s+Team ID: 5\s+\|\s+Team ID: 9\s+\|/');
     expect($output)->toMatch('/\|\s+\|\s+testRole\s+\|\s+testRole_2\s+\|\s+testRole_Team\s+\|\s+testRole_Team\s+\|/');
 });
 
