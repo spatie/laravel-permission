@@ -184,6 +184,22 @@ it('builds the same cache as eager loading when the roles relation has after que
     expect($permissions->firstWhere('name', 'publish')->roles->pluck('name')->all())->toBe(['editor']);
 });
 
+// Laravel only runs after-query callbacks registered on the relation, not ones a global scope adds.
+it('builds the same cache as eager loading when a role global scope adds an after query callback', function () {
+    ($this->seedLinks)();
+
+    ($this->addScope)(Role::class, 'hide-writer', fn ($query) => $query->afterQuery(
+        fn ($roles) => $roles->reject(fn ($role) => $role->name === 'writer')->values()
+    ));
+
+    ($this->expectSameCacheAsEagerLoading)();
+
+    $permissions = (new ReflectionMethod(PermissionRegistrar::class, 'getPermissionsWithRoles'))
+        ->invoke(new PermissionRegistrar(app('cache')));
+
+    expect($permissions->firstWhere('name', 'publish')->roles->pluck('name')->all())->toBe(['writer', 'editor']);
+});
+
 it('builds the same cache as eager loading when the role model eager loads relations', function () {
     ($this->seedLinks)();
 
