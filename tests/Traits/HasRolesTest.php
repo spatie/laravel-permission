@@ -713,17 +713,61 @@ it('can determine that a user has one of the given roles', function () {
     expect($this->testUser->hasAnyRole('testRole', 'role does not exist'))->toBeTrue();
 });
 
-it('can determine that a user has one of the roles in a support collection', function () {
-    $this->testUser->assignRole($this->testUserRole);
+it('can determine that a user has one of the roles in a support collection', function (bool $customModels) {
+    if ($customModels) {
+        $this->setUpCustomModels();
+    }
 
-    expect($this->testUser->hasRole(collect(['testRole', 'role does not exist'])))->toBeTrue();
-    expect($this->testUser->hasRole(collect(['testRole']), 'web'))->toBeTrue();
-    expect($this->testUser->hasRole(collect(['testRole']), 'admin'))->toBeFalse();
+    $writer = app(Role::class)->create(['name' => TestRolePermissionsEnum::Writer->value]);
+    $collections = [
+        collect(['role does not exist', 'testRole']),
+        collect([$this->testAdminRole->getKey(), $this->testUserRole->getKey()]),
+        collect([TestRolePermissionsEnum::Writer]),
+        collect([$this->testUserRole->fresh()]),
+        collect(['missing' => 'role does not exist', 'assigned' => $this->testUserRole->fresh()]),
+    ];
+
+    foreach ($collections as $roles) {
+        expect($this->testUser->hasRole($roles))->toBeFalse();
+    }
+
+    $this->testUser->assignRole($this->testUserRole, $writer);
+
+    foreach ($collections as $roles) {
+        expect($this->testUser->hasRole($roles))->toBeTrue();
+        expect($this->testUser->hasRole($roles, 'web'))->toBeTrue();
+        expect($this->testUser->hasRole($roles, 'admin'))->toBeFalse();
+        expect($this->testUser->hasAnyRole($roles))->toBeTrue();
+    }
+
+    expect($this->testUser->hasRole(collect()))->toBeFalse();
+    expect($this->testUser->hasAnyRole(collect()))->toBeFalse();
     expect($this->testUser->hasRole(collect(['role does not exist'])))->toBeFalse();
-    expect($this->testUser->hasAnyRole(collect(['testRole'])))->toBeTrue();
-
-    expect($this->testUser->hasRole(collect([$this->testUserRole->fresh()])))->toBeTrue();
     expect($this->testUser->hasRole(collect([$this->testAdminRole])))->toBeFalse();
+})->with(['default models' => false, 'custom UUID models' => true]);
+
+it('distinguishes same-named roles on different guards in collections', function () {
+    $webRole = app(Role::class)->create(['name' => TestRolePermissionsEnum::Writer->value, 'guard_name' => 'web']);
+    $apiRole = app(Role::class)->create(['name' => TestRolePermissionsEnum::Writer->value, 'guard_name' => 'api']);
+
+    $this->testUser->assignRole($apiRole);
+
+    $collections = [
+        collect([$apiRole->name]),
+        collect([TestRolePermissionsEnum::Writer]),
+        collect([$apiRole->getKey()]),
+        collect([$apiRole->fresh()]),
+        $apiRole->newCollection([$apiRole->fresh()]),
+    ];
+
+    foreach ($collections as $roles) {
+        expect($this->testUser->hasRole($roles))->toBeTrue();
+        expect($this->testUser->hasRole($roles, 'api'))->toBeTrue();
+        expect($this->testUser->hasRole($roles, 'web'))->toBeFalse();
+    }
+
+    expect($this->testUser->hasRole(collect([$webRole])))->toBeFalse();
+    expect($this->testUser->hasRole($webRole->newCollection([$webRole])))->toBeFalse();
 });
 
 it('can determine that a user has all of the given roles', function () {
@@ -827,6 +871,18 @@ it('returns false instead of an exception when checking against any undefined ro
 
 it('throws an exception if an unsupported type is passed to hasRoles', function () {
     expect(fn () => $this->testUser->hasRole(new class {}))->toThrow(TypeError::class);
+});
+
+it('checks support collection items like array items and stops at the first matching role', function () {
+    $this->testUser->assignRole($this->testUserRole);
+
+    foreach ([[null], [false], [1.5], [new stdClass]] as $roles) {
+        expect(fn () => $this->testUser->hasRole(collect($roles)))->toThrow(TypeError::class);
+        expect(fn () => $this->testUser->hasAnyRole(collect($roles)))->toThrow(TypeError::class);
+    }
+
+    expect($this->testUser->hasRole(collect(['testRole', null])))->toBeTrue();
+    expect(fn () => $this->testUser->hasRole(collect([null, 'testRole'])))->toThrow(TypeError::class);
 });
 
 it('can retrieve role names', function () {
