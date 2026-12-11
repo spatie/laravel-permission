@@ -2,16 +2,19 @@
 
 namespace Spatie\Permission;
 
+use Closure;
 use DateInterval;
 use Illuminate\Cache\CacheManager;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Contracts\Cache\Store;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Spatie\Permission\Contracts\Permission;
 use Spatie\Permission\Contracts\PermissionsTeamResolver;
 use Spatie\Permission\Contracts\Role;
@@ -441,6 +444,12 @@ class PermissionRegistrar
 
         // Build the same query BelongsToMany::get() runs, but read it as plain rows.
         $query = $relation->getQuery()->applyScopes();
+
+        // After-query callbacks expect the hydrated models, so keep the plain eager load for them.
+        if ($this->hasAfterQueryCallbacks($query)) {
+            return $permissions->load('roles');
+        }
+
         $pivotColumns = array_unique([
             $relation->getForeignPivotKeyName(),
             $relation->getRelatedPivotKeyName(),
@@ -480,6 +489,14 @@ class PermissionRegistrar
         }
 
         return $permissions;
+    }
+
+    private function hasAfterQueryCallbacks(Builder $query): bool
+    {
+        $eloquentCallbacks = Closure::bind(static fn (Builder $query): array => $query->afterQueryCallbacks, null, Builder::class);
+        $baseCallbacks = Closure::bind(static fn (QueryBuilder $query): array => $query->afterQueryCallbacks, null, QueryBuilder::class);
+
+        return $eloquentCallbacks($query) !== [] || $baseCallbacks($query->getQuery()) !== [];
     }
 
     /**

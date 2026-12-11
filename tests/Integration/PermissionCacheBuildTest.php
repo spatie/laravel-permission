@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Spatie\Permission\Contracts\Permission;
 use Spatie\Permission\Contracts\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -18,6 +19,37 @@ class EagerLoadingPermissionRegistrar extends PermissionRegistrar
     {
         return $this->permissionClass::select()->with('roles')->get();
     }
+}
+
+class PermissionWithConstrainedRoles extends Spatie\Permission\Models\Permission
+{
+    protected $table = 'permissions';
+
+    public function roles(): BelongsToMany
+    {
+        return parent::roles()
+            ->where('roles.name', '!=', 'auditor')
+            ->orderByDesc('roles.name');
+    }
+}
+
+class PermissionWithAfterQueryRoles extends Spatie\Permission\Models\Permission
+{
+    protected $table = 'permissions';
+
+    public function roles(): BelongsToMany
+    {
+        return parent::roles()->afterQuery(
+            fn ($roles) => $roles->reject(fn ($role) => $role->name === 'writer')->values()
+        );
+    }
+}
+
+class RoleWithEagerLoadedPermissions extends Spatie\Permission\Models\Role
+{
+    protected $table = 'roles';
+
+    protected $with = ['permissions'];
 }
 
 beforeEach(function () {
@@ -123,4 +155,39 @@ it('hydrates each role once while building the cache', function () {
     expect($editorInstances)->toHaveCount(1);
     expect($permissions->firstWhere('name', 'publish')->roles->pluck('name')->sort()->values()->all())
         ->toBe(['editor', 'writer']);
+});
+
+it('builds the same cache as eager loading through a customised roles relation', function () {
+    ($this->seedLinks)();
+
+    app(PermissionRegistrar::class)->setPermissionClass(PermissionWithConstrainedRoles::class);
+
+    ($this->expectSameCacheAsEagerLoading)();
+
+    $permissions = (new ReflectionMethod(PermissionRegistrar::class, 'getPermissionsWithRoles'))
+        ->invoke(new PermissionRegistrar(app('cache')));
+
+    expect($permissions->firstWhere('name', 'audit')->roles)->toBeEmpty();
+    expect($permissions->firstWhere('name', 'publish')->roles->pluck('name')->all())->toBe(['writer', 'editor']);
+});
+
+it('builds the same cache as eager loading when the roles relation has after query callbacks', function () {
+    ($this->seedLinks)();
+
+    app(PermissionRegistrar::class)->setPermissionClass(PermissionWithAfterQueryRoles::class);
+
+    ($this->expectSameCacheAsEagerLoading)();
+
+    $permissions = (new ReflectionMethod(PermissionRegistrar::class, 'getPermissionsWithRoles'))
+        ->invoke(new PermissionRegistrar(app('cache')));
+
+    expect($permissions->firstWhere('name', 'publish')->roles->pluck('name')->all())->toBe(['editor']);
+});
+
+it('builds the same cache as eager loading when the role model eager loads relations', function () {
+    ($this->seedLinks)();
+
+    app(PermissionRegistrar::class)->setRoleClass(RoleWithEagerLoadedPermissions::class);
+
+    ($this->expectSameCacheAsEagerLoading)();
 });
