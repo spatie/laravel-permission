@@ -2,14 +2,19 @@
 
 namespace Spatie\Permission;
 
+use Closure;
 use DateInterval;
 use Illuminate\Cache\CacheManager;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Contracts\Cache\Store;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Spatie\Permission\Contracts\Permission;
 use Spatie\Permission\Contracts\PermissionsTeamResolver;
 use Spatie\Permission\Contracts\Role;
@@ -420,9 +425,78 @@ class PermissionRegistrar
         return $this->cache->getStore();
     }
 
+    /**
+     * Load every permission with its roles, like `->with('roles')`, but hydrate each
+     * role once. A plain eager load creates one Role and one Pivot model for every
+     * row in role_has_permissions, which runs out of memory with thousands of roles.
+     */
     protected function getPermissionsWithRoles(): Collection
     {
-        return $this->permissionClass::select()->with('roles')->get();
+        $permissions = $this->permissionClass::select()->get();
+
+        if ($permissions->isEmpty()) {
+            return $permissions;
+        }
+
+        /** @var BelongsToMany $relation */
+        $relation = Relation::noConstraints(fn () => $permissions->first()->roles());
+        $relation->addEagerConstraints($permissions->all());
+
+        // Build the same query BelongsToMany::get() runs, but read it as plain rows.
+        $query = $relation->getQuery()->applyScopes();
+
+        // After-query callbacks expect the hydrated models, so keep the plain eager load for them.
+        if ($this->hasAfterQueryCallbacks($query)) {
+            return $permissions->load('roles');
+        }
+
+        $pivotColumns = array_unique([
+            $relation->getForeignPivotKeyName(),
+            $relation->getRelatedPivotKeyName(),
+            ...$relation->getPivotColumns(),
+        ]);
+        $query->addSelect([
+            ...($query->getQuery()->columns ? [] : [$relation->getRelated()->qualifyColumn('*')]),
+            ...array_map(fn ($column) => $relation->qualifyPivotColumn($column).' as pivot_'.$column, $pivotColumns),
+        ]);
+
+        $roleInstance = $relation->getRelated()->newInstance([], true);
+        $permissionKeyColumn = 'pivot_'.$relation->getForeignPivotKeyName();
+        $rolesByKey = [];
+        $rolesByPermission = [];
+
+        foreach ($query->getQuery()->cursor() as $row) {
+            $attributes = (array) $row;
+            $permissionKey = (string) $attributes[$permissionKeyColumn];
+
+            // Pivot columns are not role attributes, as in BelongsToMany::migratePivotAttributes().
+            foreach (array_keys($attributes) as $column) {
+                if (str_starts_with($column, 'pivot_')) {
+                    unset($attributes[$column]);
+                }
+            }
+
+            $role = (clone $roleInstance)->setRawAttributes($attributes, true);
+            $rolesByPermission[$permissionKey][] = $rolesByKey[(string) $role->getKey()] ??= $role;
+        }
+
+        $parentKey = $relation->getParentKeyName();
+
+        foreach ($permissions as $permission) {
+            $permission->setRelation('roles', $relation->getRelated()->newCollection(
+                $rolesByPermission[(string) $permission->getAttribute($parentKey)] ?? []
+            ));
+        }
+
+        return $permissions;
+    }
+
+    private function hasAfterQueryCallbacks(Builder $query): bool
+    {
+        $eloquentCallbacks = Closure::bind(static fn (Builder $query): array => $query->afterQueryCallbacks, null, Builder::class);
+        $baseCallbacks = Closure::bind(static fn (QueryBuilder $query): array => $query->afterQueryCallbacks, null, QueryBuilder::class);
+
+        return $eloquentCallbacks($query) !== [] || $baseCallbacks($query->getQuery()) !== [];
     }
 
     /**
