@@ -1,0 +1,126 @@
+<?php
+
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use Spatie\Permission\Contracts\Permission;
+use Spatie\Permission\Contracts\Role;
+use Spatie\Permission\PermissionRegistrar;
+
+/*
+ * getPermissionsWithRoles() hydrates each role once instead of eager loading one Role
+ * and one Pivot model per role_has_permissions row. The cache it produces must be
+ * exactly the one the plain eager load produced.
+ */
+
+class EagerLoadingPermissionRegistrar extends PermissionRegistrar
+{
+    protected function getPermissionsWithRoles(): Collection
+    {
+        return $this->permissionClass::select()->with('roles')->get();
+    }
+}
+
+beforeEach(function () {
+    $this->registeredScopes = [];
+
+    $this->snapshot = function (PermissionRegistrar $registrar): array {
+        return (new ReflectionMethod(PermissionRegistrar::class, 'getSerializedPermissionsForCache'))->invoke($registrar);
+    };
+
+    $this->expectSameCacheAsEagerLoading = function (): void {
+        $snapshot = ($this->snapshot)(new PermissionRegistrar(app('cache')));
+        $eagerLoaded = ($this->snapshot)(new EagerLoadingPermissionRegistrar(app('cache')));
+
+        expect($snapshot)->toBe($eagerLoaded);
+    };
+
+    $this->addScope = function (string $contract, string $name, Closure $scope): void {
+        $model = app($contract)::class;
+        $model::addGlobalScope($name, $scope);
+
+        $this->registeredScopes[] = [$model, $name];
+    };
+
+    // Overlapping links in mixed order, a permission without roles and a role without permissions.
+    $this->seedLinks = function (array $roleAttributes = []): void {
+        $roles = [];
+        foreach (['writer', 'editor', 'reviewer', 'auditor', 'unused'] as $name) {
+            $roles[$name] = app(Role::class)->create(['name' => $name] + $roleAttributes);
+        }
+
+        foreach (['publish', 'review', 'audit'] as $name) {
+            app(Permission::class)->create(['name' => $name]);
+        }
+
+        $roles['reviewer']->givePermissionTo(['review', 'edit-articles']);
+        $roles['writer']->givePermissionTo(['edit-articles', 'edit-news', 'publish']);
+        $roles['editor']->givePermissionTo(['publish', 'edit-articles', 'review']);
+        $roles['auditor']->givePermissionTo(['audit', 'edit-news']);
+    };
+});
+
+afterEach(function () {
+    $scopes = Model::getAllGlobalScopes();
+
+    foreach ($this->registeredScopes as [$model, $name]) {
+        unset($scopes[$model][$name]);
+    }
+
+    Model::setAllGlobalScopes($scopes);
+});
+
+it('builds the same cache as eager loading the roles', function () {
+    ($this->seedLinks)();
+
+    ($this->expectSameCacheAsEagerLoading)();
+});
+
+it('builds the same cache as eager loading the roles with teams', function () {
+    $this->setUpTeams();
+
+    ($this->seedLinks)(['team_test_id' => 1]);
+    app(Role::class)->create(['name' => 'global', 'team_test_id' => null])->givePermissionTo('publish');
+    setPermissionsTeamId(2);
+    app(Role::class)->create(['name' => 'writer', 'team_test_id' => 2])->givePermissionTo('publish');
+
+    ($this->expectSameCacheAsEagerLoading)();
+});
+
+it('builds the same cache as eager loading the roles with uuid keys and soft deletes', function () {
+    $this->setUpCustomModels();
+
+    ($this->seedLinks)();
+    app(Role::class)->findByName('reviewer')->delete();
+    app(Permission::class)->findByName('audit')->delete();
+
+    ($this->expectSameCacheAsEagerLoading)();
+});
+
+it('builds the same cache as eager loading the roles with global scopes', function () {
+    ($this->seedLinks)();
+
+    ($this->addScope)(Role::class, 'hide-editor', fn ($query) => $query->where('name', '!=', 'editor'));
+    ($this->addScope)(Permission::class, 'hide-review', fn ($query) => $query->where('name', '!=', 'review'));
+
+    ($this->expectSameCacheAsEagerLoading)();
+});
+
+it('builds the same cache as eager loading when no role has a permission', function () {
+    ($this->expectSameCacheAsEagerLoading)();
+});
+
+it('hydrates each role once while building the cache', function () {
+    ($this->seedLinks)();
+
+    $permissions = (new ReflectionMethod(PermissionRegistrar::class, 'getPermissionsWithRoles'))
+        ->invoke(new PermissionRegistrar(app('cache')));
+
+    $editorInstances = $permissions
+        ->flatMap(fn ($permission) => $permission->roles->where('name', 'editor')->all())
+        ->map(fn ($role) => spl_object_id($role))
+        ->unique();
+
+    expect($editorInstances)->toHaveCount(1);
+    expect($permissions->firstWhere('name', 'publish')->roles->pluck('name')->sort()->values()->all())
+        ->toBe(['editor', 'writer']);
+});

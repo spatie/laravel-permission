@@ -32,3 +32,17 @@ the original filter. Checking previously returned models makes the general looku
 O(k), where k is the number of distinct returned models, not unconditionally O(1).
 Early hits use the filter when that requires fewer model reads. This benchmark
 does not substantiate application-level or Filament page latency claims.
+
+# Permission cache build benchmark
+
+```sh
+CACHE_DRIVER=array vendor/bin/pest tests/Benchmarks/PermissionCacheBuild.php
+CACHE_DRIVER=array BENCH_ROLES=6621 vendor/bin/pest tests/Benchmarks/PermissionCacheBuild.php
+```
+
+Measures rebuilding the shared permission cache from the database with teams enabled:
+the median time of three cold builds and the peak allocation of the last one.
+`BENCH_ROLES` (default 2000) team roles each get `BENCH_LINKS_PER_ROLE` (default 33)
+of `BENCH_PERMISSIONS` (default 77) permissions, on top of the five fixture
+permissions. The larger run matches the scale reported in discussions #2911 and #2924.
+Seeding is outside the measurement. Peak memory uses `memory_get_usage(false)`.
