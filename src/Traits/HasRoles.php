@@ -4,6 +4,7 @@ namespace Spatie\Permission\Traits;
 
 use BackedEnum;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
@@ -385,8 +386,12 @@ trait HasRoles
             return false;
         }
 
-        if ($roles instanceof Collection) {
+        if ($roles instanceof EloquentCollection) {
             return $roles->intersect($guard ? $this->roles->where('guard_name', $guard) : $this->roles)->isNotEmpty();
+        }
+
+        if ($roles instanceof Collection) {
+            return $this->hasRole($roles->all(), $guard);
         }
 
         throw new TypeError('Unsupported type for $roles parameter to hasRole().');
