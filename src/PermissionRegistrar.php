@@ -10,6 +10,7 @@ use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Contracts\Cache\Store;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use ReflectionMethod;
 use Spatie\Permission\Contracts\Permission;
 use Spatie\Permission\Contracts\PermissionsTeamResolver;
 use Spatie\Permission\Contracts\Role;
@@ -56,6 +57,9 @@ class PermissionRegistrar
 
     /** @var array<int, array{Model, array<string, mixed>}> */
     private array $returnedPermissions = [];
+
+    /** @var array<class-string, bool> */
+    private array $classesReadingLookupAttributesAsStored = [];
 
     private bool $isLoadingPermissions = false;
 
@@ -288,7 +292,7 @@ class PermissionRegistrar
 
         foreach ($this->permissions as $position => $permission) {
             // Custom accessors and casts may depend on state outside the model.
-            if ($permission::class !== PermissionModel::class || $permission->getCasts() !== ['id' => 'int']) {
+            if (! $this->readsLookupAttributesAsStored($permission)) {
                 return;
             }
 
@@ -352,7 +356,7 @@ class PermissionRegistrar
         // Returned models are shared and mutable, even after syncOriginal().
         // Checking only the candidate would miss an earlier model renamed to match it.
         foreach ($this->returnedPermissions as [$permission, $attributes]) {
-            if ($permission->getCasts() !== ['id' => 'int'] || $permission->getAttributes() !== $attributes) {
+            if (! $this->readsLookupAttributesAsStored($permission) || $permission->getAttributes() !== $attributes) {
                 $this->permissionsLookupIndex = $this->returnedPermissions = [];
 
                 return false;
@@ -360,6 +364,45 @@ class PermissionRegistrar
         }
 
         return $position === null ? null : $this->permissions[$position];
+    }
+
+    /**
+     * Whether the model reads `name`, `guard_name` and `id` back exactly as stored, so the index
+     * answers as the filter would. Casts are checked per model, as they can be merged at runtime.
+     */
+    private function readsLookupAttributesAsStored(Model $permission): bool
+    {
+        $casts = $permission->getCasts();
+
+        if (($casts['id'] ?? null) !== 'int' || array_key_exists('name', $casts) || array_key_exists('guard_name', $casts)) {
+            return false;
+        }
+
+        return $this->classesReadingLookupAttributesAsStored[$permission::class]
+            ??= $this->classReadsLookupAttributesAsStored($permission);
+    }
+
+    /**
+     * Whether the model's class leaves the lookup attributes to Eloquent: no accessor on them and
+     * no attribute reader of its own.
+     */
+    private function classReadsLookupAttributesAsStored(Model $permission): bool
+    {
+        foreach (['id', 'name', 'guard_name'] as $attribute) {
+            if ($permission->hasGetMutator($attribute) || $permission->hasAttributeGetMutator($attribute)) {
+                return false;
+            }
+        }
+
+        foreach (['getAttribute', 'getAttributeValue', 'getAttributeFromArray', 'transformModelValue', 'getKey', 'getCasts', 'getAttributes'] as $method) {
+            $declaredBy = (new ReflectionMethod($permission, $method))->getDeclaringClass()->getName();
+
+            if ($declaredBy !== Model::class && $declaredBy !== PermissionModel::class) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function rememberReturnedPermission(Model $permission): void

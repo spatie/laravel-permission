@@ -2,6 +2,7 @@
 
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\CacheManager;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -453,6 +454,50 @@ it('releases indexed models when clearing the in memory cache', function (string
         ->and(SpatiePermission::findByName('edit-articles')->name)->toBe('edit-articles');
 })->with(['clearPermissionsCollection', 'forgetCachedPermissions', 'initializeCache']);
 
+function permissionsLookupIndex(PermissionRegistrar $registrar): array
+{
+    return (fn () => $this->permissionsLookupIndex)->call($registrar);
+}
+
+it('indexes custom permission models whose casts and accessors leave the lookup attributes alone', function () {
+    $registrar = app(PermissionRegistrar::class);
+    $registrar->setPermissionClass(CastingLookupPermission::class)->forgetCachedPermissions();
+
+    $permission = CastingLookupPermission::findByName('edit-articles');
+
+    expect(permissionsLookupIndex($registrar))->not->toBeEmpty()
+        ->and($permission)->toBeInstanceOf(CastingLookupPermission::class)
+        ->and(CastingLookupPermission::findById($permission->getKey()))->toBe($permission)
+        ->and($registrar->getPermissions(['name' => 'edit-articles', 'guard_name' => 'web'])->first())->toBe($permission)
+        ->and($registrar->getPermissions(['name' => 'edit-articles', 'guard_name' => 'admin'], true))->toBeEmpty();
+});
+
+it('filters custom permission models that change how a lookup attribute is read', function (string $class) {
+    $registrar = app(PermissionRegistrar::class);
+    $registrar->setPermissionClass($class)->forgetCachedPermissions();
+
+    $permission = $registrar->getPermissions(['name' => 'edit-articles', 'guard_name' => 'web'], true)->first();
+
+    expect(permissionsLookupIndex($registrar))->toBeEmpty()
+        ->and($permission)->toBeInstanceOf($class)
+        ->and($permission->name)->toBe('edit-articles');
+})->with([
+    'a cast on the name' => NameCastLookupPermission::class,
+    'an accessor on the guard' => GuardAccessorLookupPermission::class,
+    'its own attribute reader' => AttributeReaderLookupPermission::class,
+]);
+
+it('observes runtime casts on returned custom permission models', function (string $attribute, mixed $value) {
+    $registrar = app(PermissionRegistrar::class);
+    $registrar->setPermissionClass(CastingLookupPermission::class)->forgetCachedPermissions();
+
+    $permission = CastingLookupPermission::findByName('edit-articles');
+    $permission->mergeCasts([$attribute => 'boolean']);
+
+    expect($registrar->getPermissions([$attribute => $value, 'guard_name' => 'web'], true)->first())
+        ->toBe($permission);
+})->with([['name', 'anything'], ['id', 999]]);
+
 class LookupPermission extends SpatiePermission
 {
     public function getNameAttribute(string $value): string
@@ -473,3 +518,34 @@ class LookupPermission extends SpatiePermission
 }
 
 class LookupPermissionCollection extends Collection {}
+
+class CastingLookupPermission extends SpatiePermission
+{
+    protected $casts = ['meta' => 'array'];
+
+    protected function label(): Attribute
+    {
+        return Attribute::get(fn () => strtoupper($this->name));
+    }
+}
+
+class NameCastLookupPermission extends SpatiePermission
+{
+    protected $casts = ['name' => 'string'];
+}
+
+class GuardAccessorLookupPermission extends SpatiePermission
+{
+    protected function guardName(): Attribute
+    {
+        return Attribute::get(fn (string $value) => $value);
+    }
+}
+
+class AttributeReaderLookupPermission extends SpatiePermission
+{
+    public function getAttribute($key)
+    {
+        return parent::getAttribute($key);
+    }
+}
