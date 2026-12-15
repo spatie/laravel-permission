@@ -2,6 +2,27 @@
 
 All notable changes to `laravel-permission` will be documented in this file
 
+## 8.6.3 - 2026-12-15
+
+### Improved
+
+- Reduce memory use and rebuild time for the permission cache by sharing role instances instead of hydrating a Role and Pivot model for every role-permission link (#3002). This helps applications with many team roles and overlapping permissions.
+- Preserve the serialized cache format and permission data. The optimization requires no configuration changes and does not reduce the number of role/permission queries.
+
+### Compatibility
+
+The optimized path applies to the stock Permission and Role models without global scopes or `retrieved` listeners, including wildcard event listeners. Custom models, custom permission registrars, scoped models and models with these listeners keep the original Eloquent eager-loading path. Their hydration hooks, event counts, pivot data and cached attributes remain unchanged, but they do not receive the memory reduction.
+
+Permission `retrieved` events remain enabled. This patch does not change dependency requirements.
+
+### Verified
+
+Regression coverage compares serialized cache values with the original loader across cache stores and covers teams, wildcard permissions, UUID keys, soft deletes, global scopes, custom hydration and relation callbacks. The PHP 8.3–8.6 / Laravel 12–13 test matrix, cache-driver workflow and PHPStan passed on the reviewed PR head.
+
+Thanks to @kinsflow for the contribution in #3002.
+
+**Full changelog**: https://github.com/spatie/laravel-permission/compare/8.6.2...8.6.3
+
 ## 8.6.2 - 2026-12-15
 
 ### Fixed
