@@ -299,6 +299,10 @@ it('preserves wildcard authorization after rebuilding and reloading the cache', 
         $registrar->clearPermissionsCollection();
         $this->testUser->unsetRelation('roles')->unsetRelation('permissions');
 
+        $permission = $registrar->getPermissions(['name' => 'posts.*', 'guard_name' => 'web'])->sole();
+
+        expect($permission->roles->pluck('name')->all())->toBe(['publisher']);
+        expect($this->testUser->hasPermissionTo($permission))->toBeTrue();
         expect($this->testUser->hasPermissionTo('posts.edit'))->toBeTrue();
         expect($this->testUser->hasPermissionTo('users.edit'))->toBeFalse();
     }
