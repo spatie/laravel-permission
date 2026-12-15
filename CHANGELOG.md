@@ -2,6 +2,24 @@
 
 All notable changes to `laravel-permission` will be documented in this file
 
+## 8.6.2 - 2026-12-15
+
+### Fixed
+
+- Fix `hasRole()` and `hasAnyRole()` rejecting ordinary Laravel support collections containing role names or separately loaded role models. Support collections now use the same checks as arrays, including names, IDs, backed enums, and role models.
+- Preserve explicit guard filtering and the existing key-based checks for Eloquent collections. Add regression coverage for matching and mismatched guards, empty collections, and custom UUID roles.
+- Extend regression coverage for non-sequential team labels with global roles (#3000).
+
+### Compatibility warning
+
+Malformed support collections can now throw `TypeError` where they previously returned `false`. For example, `hasRole(collect([null]))` now throws. Collection items must be supported role inputs; filter out nulls, booleans, floats, and unsupported objects before checking roles. Checks short-circuit like arrays: a matching role before an invalid item can return `true`, while an invalid item encountered first throws.
+
+This fixes documented collection support without changing dependency requirements. Existing Eloquent collection behaviour is unchanged.
+
+Thanks to @manch1915 for the contribution in #2999.
+
+**Full changelog**: https://github.com/spatie/laravel-permission/compare/8.6.1...8.6.2
+
 ## 8.6.1 - 2026-12-09
 
 ### Fixed
