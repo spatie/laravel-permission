@@ -3,6 +3,7 @@
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Facades\Event;
 use Spatie\Permission\Contracts\Permission;
 use Spatie\Permission\Contracts\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -52,18 +53,34 @@ class RoleWithEagerLoadedPermissions extends Spatie\Permission\Models\Role
     protected $with = ['permissions'];
 }
 
+class RoleWithCustomHydration extends Spatie\Permission\Models\Role
+{
+    protected $table = 'roles';
+
+    public function newFromBuilder($attributes = [], $connection = null)
+    {
+        $role = parent::newFromBuilder($attributes, $connection);
+        $role->name = 'hydrated-'.$role->name;
+
+        return $role;
+    }
+}
+
 beforeEach(function () {
     $this->registeredScopes = [];
 
     $this->snapshot = function (PermissionRegistrar $registrar): array {
-        return (new ReflectionMethod(PermissionRegistrar::class, 'getSerializedPermissionsForCache'))->invoke($registrar);
+        $registrar->forgetCachedPermissions();
+        $registrar->getPermissions();
+
+        return $registrar->getCacheRepository()->get($registrar->cacheKey);
     };
 
     $this->expectSameCacheAsEagerLoading = function (): void {
         $snapshot = ($this->snapshot)(new PermissionRegistrar(app('cache')));
         $eagerLoaded = ($this->snapshot)(new EagerLoadingPermissionRegistrar(app('cache')));
 
-        expect($snapshot)->toBe($eagerLoaded);
+        expect(serialize($snapshot))->toBe(serialize($eagerLoaded));
     };
 
     $this->addScope = function (string $contract, string $name, Closure $scope): void {
@@ -207,3 +224,82 @@ it('builds the same cache as eager loading when the role model eager loads relat
 
     ($this->expectSameCacheAsEagerLoading)();
 });
+
+it('preserves role retrieved observers and their cached attributes', function (bool $wildcard) {
+    ($this->seedLinks)();
+
+    $retrieved = [];
+    $observe = function ($role) use (&$retrieved): void {
+        $retrieved[] = $role->getKey();
+        $role->name = 'observed-'.$role->name;
+    };
+
+    if ($wildcard) {
+        Event::listen('eloquent.retrieved: *', function ($event, $models) use ($observe): void {
+            if ($models[0] instanceof Spatie\Permission\Models\Role) {
+                $observe($models[0]);
+            }
+        });
+    } else {
+        Spatie\Permission\Models\Role::retrieved($observe);
+    }
+
+    $registrar = new PermissionRegistrar(app('cache'));
+    $registrar->forgetCachedPermissions();
+    $permissions = $registrar->getPermissions();
+
+    expect($retrieved)->toHaveCount(10);
+    expect($permissions->firstWhere('name', 'publish')->roles->pluck('name')->all())
+        ->toBe(['observed-writer', 'observed-editor']);
+
+    ($this->expectSameCacheAsEagerLoading)();
+})->with([false, true]);
+
+it('preserves custom role hydration in the cache', function () {
+    ($this->seedLinks)();
+
+    app(PermissionRegistrar::class)->setRoleClass(RoleWithCustomHydration::class);
+
+    ($this->expectSameCacheAsEagerLoading)();
+});
+
+it('preserves pivot data for custom registrars calling the parent loader', function () {
+    ($this->seedLinks)();
+
+    $registrar = new class(app('cache')) extends PermissionRegistrar
+    {
+        public function getPermissionsWithRoles(): Collection
+        {
+            return parent::getPermissionsWithRoles();
+        }
+    };
+
+    $permission = $registrar->getPermissionsWithRoles()->firstWhere('name', 'publish');
+
+    expect($permission->roles->first()->pivot->getAttribute($registrar->pivotPermission))
+        ->toBe($permission->getKey());
+});
+
+it('preserves wildcard authorization after rebuilding and reloading the cache', function (bool $teams) {
+    if ($teams) {
+        $this->setUpTeams();
+    }
+
+    config()->set('permission.enable_wildcard_permission', true);
+    app(Permission::class)->create(['name' => 'posts.*']);
+    $role = app(Role::class)->create(['name' => 'publisher']);
+    $role->givePermissionTo('posts.*');
+    $this->testUser->assignRole($role);
+    ($this->expectSameCacheAsEagerLoading)();
+
+    $registrar = app(PermissionRegistrar::class);
+    $registrar->forgetCachedPermissions();
+
+    foreach (['cold', 'warm'] as $state) {
+        $registrar->clearPermissionsCollection();
+        $this->testUser->unsetRelation('roles')->unsetRelation('permissions');
+
+        expect($this->testUser->hasPermissionTo('posts.edit'))->toBeTrue();
+        expect($this->testUser->hasPermissionTo('users.edit'))->toBeFalse();
+    }
+})->with([false, true]);

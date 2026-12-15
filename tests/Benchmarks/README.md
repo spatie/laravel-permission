@@ -37,6 +37,7 @@ does not substantiate application-level or Filament page latency claims.
 
 ```sh
 CACHE_DRIVER=array vendor/bin/pest tests/Benchmarks/PermissionCacheBuild.php
+CACHE_DRIVER=array BENCH_EAGER_LOADING=1 vendor/bin/pest tests/Benchmarks/PermissionCacheBuild.php
 CACHE_DRIVER=array BENCH_ROLES=6621 vendor/bin/pest tests/Benchmarks/PermissionCacheBuild.php
 ```
 
@@ -46,3 +47,14 @@ the median time of three cold builds and the peak allocation of the last one.
 of `BENCH_PERMISSIONS` (default 77) permissions, on top of the five fixture
 permissions. The larger run matches the scale reported in discussions #2911 and #2924.
 Seeding is outside the measurement. Peak memory uses `memory_get_usage(false)`.
+
+`BENCH_EAGER_LOADING=1` uses the original eager-loading implementation for comparison
+with the same dependencies and fixture. The output includes cold-build query counts
+and a SHA-256 hash of the serialized cache value. Compare hashes with the same fixture,
+including across cache stores. Database cache queries count toward the query total.
+
+The optimized path applies to the stock Permission and Role models without global
+scopes or `retrieved` listeners, including wildcard event listeners. Custom registrars,
+models, scopes and observers use Eloquent's original eager load to preserve their
+hydration behavior, pivot data and cached attributes. They do not receive the memory
+reduction.

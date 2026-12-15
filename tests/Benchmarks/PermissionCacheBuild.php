@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -39,11 +40,21 @@ it('measures cache build time and peak memory', function () {
     }
     unset($roles, $chunk, $links);
 
-    $registrar = app(PermissionRegistrar::class);
+    $registrar = getenv('BENCH_EAGER_LOADING')
+        ? new class(app('cache')) extends PermissionRegistrar
+        {
+            protected function getPermissionsWithRoles(): Collection
+            {
+                return $this->permissionClass::select()->with('roles')->get();
+            }
+        }
+    : app(PermissionRegistrar::class);
     $times = [];
+    DB::enableQueryLog();
     for ($run = 0; $run < 3; $run++) {
         $registrar->forgetCachedPermissions();
         $registrar->clearPermissionsCollection();
+        DB::flushQueryLog();
         gc_collect_cycles();
         $before = memory_get_usage();
         memory_reset_peak_usage();
@@ -53,6 +64,7 @@ it('measures cache build time and peak memory', function () {
         $buildPeak = memory_get_peak_usage() - $before;
     }
     sort($times);
+    $queryCount = count(DB::getQueryLog());
 
     fwrite(STDOUT, json_encode([
         'roles' => count($roleIds),
@@ -60,6 +72,8 @@ it('measures cache build time and peak memory', function () {
         'role_permission_links' => DB::table('role_has_permissions')->count(),
         'build_ms' => round($times[1]),
         'build_peak_bytes' => $buildPeak,
+        'queries' => $queryCount,
+        'cache_sha256' => hash('sha256', serialize($registrar->getCacheRepository()->get($registrar->cacheKey))),
     ], JSON_PRETTY_PRINT).PHP_EOL);
 
     expect($registrar->getPermissions())->toHaveCount($permissionCount + 5);
