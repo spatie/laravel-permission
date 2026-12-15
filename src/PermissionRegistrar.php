@@ -10,10 +10,12 @@ use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Contracts\Cache\Store;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Spatie\Permission\Contracts\Permission;
 use Spatie\Permission\Contracts\PermissionsTeamResolver;
 use Spatie\Permission\Contracts\Role;
 use Spatie\Permission\Models\Permission as PermissionModel;
+use Spatie\Permission\Models\Role as RoleModel;
 
 class PermissionRegistrar
 {
@@ -422,7 +424,59 @@ class PermissionRegistrar
 
     protected function getPermissionsWithRoles(): Collection
     {
-        return $this->permissionClass::select()->with('roles')->get();
+        // Custom hydration, scopes and observers can change the attributes being cached.
+        if ($this::class !== self::class || $this->permissionClass !== PermissionModel::class || $this->roleClass !== RoleModel::class) {
+            return $this->permissionClass::select()->with('roles')->get();
+        }
+
+        foreach ([new PermissionModel, new RoleModel] as $model) {
+            if ($model->getGlobalScopes() || $model::getEventDispatcher()?->hasListeners('eloquent.retrieved: '.$model::class)) {
+                return $this->permissionClass::select()->with('roles')->get();
+            }
+        }
+
+        $permissions = $this->permissionClass::select()->get();
+
+        if ($permissions->isEmpty()) {
+            return $permissions;
+        }
+
+        $relation = Relation::noConstraints(fn () => $permissions->first()->roles());
+        $relation->addEagerConstraints($permissions->all());
+
+        $roleInstance = $relation->getRelated()->newInstance([], true);
+        $permissionKeyColumn = 'pivot_'.$relation->getForeignPivotKeyName();
+        $query = $relation->getQuery()->select([
+            $roleInstance->qualifyColumn('*'),
+            $relation->getQualifiedForeignPivotKeyName().' as '.$permissionKeyColumn,
+        ])->toBase();
+        $rolesByKey = [];
+        $rolesByPermission = [];
+
+        // Avoid allocating a Role and Pivot model for every role-permission link.
+        foreach ($query->cursor() as $row) {
+            $attributes = (array) $row;
+            $permissionKey = (string) $attributes[$permissionKeyColumn];
+
+            foreach (array_keys($attributes) as $column) {
+                if (str_starts_with($column, 'pivot_')) {
+                    unset($attributes[$column]);
+                }
+            }
+
+            $roleKey = $attributes[$roleInstance->getKeyName()];
+            $rolesByPermission[$permissionKey][] = $rolesByKey[$roleKey] ??= (clone $roleInstance)->setRawAttributes($attributes, true);
+        }
+
+        $parentKey = $relation->getParentKeyName();
+
+        foreach ($permissions as $permission) {
+            $permission->setRelation('roles', $relation->getRelated()->newCollection(
+                $rolesByPermission[(string) $permission->getAttribute($parentKey)] ?? []
+            ));
+        }
+
+        return $permissions;
     }
 
     /**
