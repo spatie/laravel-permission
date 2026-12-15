@@ -2,6 +2,19 @@
 
 All notable changes to `laravel-permission` will be documented in this file
 
+## 8.6.1 - 2026-12-09
+
+### Fixed
+
+- Fix `permission:show` team column labels to display the actual team IDs instead of their positions. For example, teams 5 and 9 now display as `Team ID: 5` and `Team ID: 9`.
+- Add regression coverage for non-sequential team IDs.
+
+This is a backward-compatible bug fix. Role assignments, permission checks, and output without teams are unchanged.
+
+Thanks to @Energon7 for the contribution in #2997.
+
+**Full changelog**: https://github.com/spatie/laravel-permission/compare/8.6.0...8.6.1
+
 ## 8.6.0 - 2026-12-07
 
 ### Added
@@ -185,7 +198,7 @@ hasAnyRole("'writer|admin\"")    // changed: mismatched quote is removed
 ### also
 
 * docs: modernize middleware usage examples by @zainphp in https://github.com/spatie/laravel-permission/pull/2954
-* Bump actions/checkout from 6 to 7 by @dependabot[bot] in https://github.com/spatie/laravel-permission/pull/2959
+* Bump actions/checkout from 6 to 7 by @dependabot\[bot\] in https://github.com/spatie/laravel-permission/pull/2959
 
 ## New Contributors
 
@@ -218,7 +231,7 @@ hasAnyRole("'writer|admin\"")    // changed: mismatched quote is removed
 
 ### What's Changed
 
-* Bump dependabot/fetch-metadata from 2 to 3 by @dependabot[bot] in https://github.com/spatie/laravel-permission/pull/2945
+* Bump dependabot/fetch-metadata from 2 to 3 by @dependabot\[bot\] in https://github.com/spatie/laravel-permission/pull/2945
 * Fix malformed Bouncer link in README by @dhrupo in https://github.com/spatie/laravel-permission/pull/2943
 * Teams accessors in HasRolesTrait by @AnjeyNov in https://github.com/spatie/laravel-permission/pull/2928
 * Add syncModels method to Role model with HasModels trait by @Briareos17 in https://github.com/spatie/laravel-permission/pull/2922
@@ -238,7 +251,7 @@ hasAnyRole("'writer|admin\"")    // changed: mismatched quote is removed
 **Downgraded PHP requirement to 8.3.**
 
 * Change PHP requirement from ^8.4 to ^8.3 by @erikn69 in https://github.com/spatie/laravel-permission/pull/2939
-* [Docs] Fix grammar: 'offers' -> 'offer' by @tareq-halaby in https://github.com/spatie/laravel-permission/pull/2940
+* \[Docs\] Fix grammar: 'offers' -> 'offer' by @tareq-halaby in https://github.com/spatie/laravel-permission/pull/2940
 
 ### New Contributors
 
@@ -251,7 +264,7 @@ hasAnyRole("'writer|admin\"")    // changed: mismatched quote is removed
 ### What's Changed
 
 * Internals only.
-* Bump ramsey/composer-install from 3 to 4 by @dependabot[bot] in https://github.com/spatie/laravel-permission/pull/2936
+* Bump ramsey/composer-install from 3 to 4 by @dependabot\[bot\] in https://github.com/spatie/laravel-permission/pull/2936
 
 **Full Changelog**: https://github.com/spatie/laravel-permission/compare/7.2.3...7.2.4
 
@@ -300,7 +313,7 @@ hasAnyRole("'writer|admin\"")    // changed: mismatched quote is removed
 
 ### What's Changed
 
-* [v7] Bring back support for PHP 8.3 by @ssw1cblarrion in https://github.com/spatie/laravel-permission/pull/2918
+* \[v7\] Bring back support for PHP 8.3 by @ssw1cblarrion in https://github.com/spatie/laravel-permission/pull/2918
 
 ### New Contributors
 
@@ -380,7 +393,7 @@ The aim for v7 is to modernize the codebase while keeping the upgrade path easy.
 ### Internals/Testing
 
 * Skip prefer-lowest dependency version for Laravel 11 by @drbyte in https://github.com/spatie/laravel-permission/pull/2903
-* Bump actions/checkout from 5 to 6 by @dependabot[bot] in https://github.com/spatie/laravel-permission/pull/2901
+* Bump actions/checkout from 5 to 6 by @dependabot\[bot\] in https://github.com/spatie/laravel-permission/pull/2901
 
 **Full Changelog**: https://github.com/spatie/laravel-permission/compare/6.23.0...6.24.0
 
@@ -401,9 +414,9 @@ The aim for v7 is to modernize the codebase while keeping the upgrade path easy.
 * Fix TOCTOU race condition in permission loading for concurrent (Octane etc) environments by @imhayatunnabi in https://github.com/spatie/laravel-permission/pull/2883
 * Add assign-role command by @sediqzada94 in https://github.com/spatie/laravel-permission/pull/2834
 * Test PHP 8.5 by @erikn69 in https://github.com/spatie/laravel-permission/pull/2880
-* Bump stefanzweifel/git-auto-commit-action from 6 to 7 by @dependabot[bot] in https://github.com/spatie/laravel-permission/pull/2882
+* Bump stefanzweifel/git-auto-commit-action from 6 to 7 by @dependabot\[bot\] in https://github.com/spatie/laravel-permission/pull/2882
 * Update issue template by @AlexVanderbist in https://github.com/spatie/laravel-permission/pull/2875
-* Bump actions/checkout from 4 to 5 by @dependabot[bot] in https://github.com/spatie/laravel-permission/pull/2870
+* Bump actions/checkout from 4 to 5 by @dependabot\[bot\] in https://github.com/spatie/laravel-permission/pull/2870
 * Quick Panel (TALL Flowbite Starter Kit) by @aliqasemzadeh in https://github.com/spatie/laravel-permission/pull/2881
 
 ### New Contributors
@@ -420,7 +433,7 @@ The aim for v7 is to modernize the codebase while keeping the upgrade path easy.
 ### What's Changed
 
 * Allow removing multiple roles with the `removeRole` method by @TobMoeller in https://github.com/spatie/laravel-permission/pull/2859
-* [Docs] Correct middleware order for documentation example in `teams-permissions.md` by @dualklip in https://github.com/spatie/laravel-permission/pull/2863
+* \[Docs\] Correct middleware order for documentation example in `teams-permissions.md` by @dualklip in https://github.com/spatie/laravel-permission/pull/2863
 
 ### New Contributors
 
@@ -458,8 +471,8 @@ The aim for v7 is to modernize the codebase while keeping the upgrade path easy.
 * Fix: Example in config comment includes `permission.` prefix on `wildcard_permission` key by @jerrens in https://github.com/spatie/laravel-permission/pull/2835
 * Fix commented config key typo by @erikn69 in https://github.com/spatie/laravel-permission/pull/2844
 * Remove `collectPermissions` that is not being assigned by @JHWelch in https://github.com/spatie/laravel-permission/pull/2840
-* [Docs] Update multiple-guards.md by @Ken-vdE in https://github.com/spatie/laravel-permission/pull/2836
-* [Docs] Remove extra period by @coreyhn in https://github.com/spatie/laravel-permission/pull/2841
+* \[Docs\] Update multiple-guards.md by @Ken-vdE in https://github.com/spatie/laravel-permission/pull/2836
+* \[Docs\] Remove extra period by @coreyhn in https://github.com/spatie/laravel-permission/pull/2841
 * Add JetAdmin as UI Option. by @aliqasemzadeh in https://github.com/spatie/laravel-permission/pull/2814
 
 ### New Contributors
@@ -531,7 +544,7 @@ The aim for v7 is to modernize the codebase while keeping the upgrade path easy.
 ### What's Changed
 
 * LazyLoading: Explicitly call `loadMissing('permissions')` when the relation is needed, and test with `Model::preventLazyLoading()` by @erikn69 in https://github.com/spatie/laravel-permission/pull/2776
-* [Docs] Add instructions to reinitialize cache for multi-tenancy key settings when updating multiple tenants in a single request cycle, by @sudkumar in https://github.com/spatie/laravel-permission/pull/2804
+* \[Docs\] Add instructions to reinitialize cache for multi-tenancy key settings when updating multiple tenants in a single request cycle, by @sudkumar in https://github.com/spatie/laravel-permission/pull/2804
 
 ### New Contributors
 
@@ -559,12 +572,12 @@ The aim for v7 is to modernize the codebase while keeping the upgrade path easy.
 
 ### Documentation Updates
 
-* [Docs] Include namespace in example in uuid.md by @ken-tam in https://github.com/spatie/laravel-permission/pull/2764
-* [Docs] Include Laravel 11 example in exceptions.md by @frankliniwobi in https://github.com/spatie/laravel-permission/pull/2768
-* [Docs] Fix typo in code example in passport.md by @m3skalina in https://github.com/spatie/laravel-permission/pull/2782
-* [Docs] Correct username in new-app.md by @trippodi in https://github.com/spatie/laravel-permission/pull/2785
-* [Docs] Add composer specificity by @imanghafoori1 in https://github.com/spatie/laravel-permission/pull/2772
-* [Docs] Update installation-laravel.md to fix providers.php location. by @curiousteam in https://github.com/spatie/laravel-permission/pull/2796
+* \[Docs\] Include namespace in example in uuid.md by @ken-tam in https://github.com/spatie/laravel-permission/pull/2764
+* \[Docs\] Include Laravel 11 example in exceptions.md by @frankliniwobi in https://github.com/spatie/laravel-permission/pull/2768
+* \[Docs\] Fix typo in code example in passport.md by @m3skalina in https://github.com/spatie/laravel-permission/pull/2782
+* \[Docs\] Correct username in new-app.md by @trippodi in https://github.com/spatie/laravel-permission/pull/2785
+* \[Docs\] Add composer specificity by @imanghafoori1 in https://github.com/spatie/laravel-permission/pull/2772
+* \[Docs\] Update installation-laravel.md to fix providers.php location. by @curiousteam in https://github.com/spatie/laravel-permission/pull/2796
 
 ### New Contributors
 
@@ -599,13 +612,13 @@ The aim for v7 is to modernize the codebase while keeping the upgrade path easy.
 
 #### Docs
 
-* [Docs example] Check for 'all' or 'any' permissions before specific permissions by @ceilidhboy in https://github.com/spatie/laravel-permission/pull/2694
-* [Docs] Fix typo in uuid.md by @levizoesch in https://github.com/spatie/laravel-permission/pull/2705
-* [Docs] Upgrade Guide - Add PR links to upgrade guide by @mraheelkhan in https://github.com/spatie/laravel-permission/pull/2716
-* [Docs] use more modern syntax for nullable return type by @galangaidilakbar in https://github.com/spatie/laravel-permission/pull/2719
-* [Docs] camelCase variable naming in example by @KamilWojtalak in https://github.com/spatie/laravel-permission/pull/2723
-* [Docs] Update using-policies.md by @marcleonhard in https://github.com/spatie/laravel-permission/pull/2741
-* [Docs] Example of pushing custom middleware before SubstituteBindings middleware by @WyattCast44 in https://github.com/spatie/laravel-permission/pull/2740
+* \[Docs example\] Check for 'all' or 'any' permissions before specific permissions by @ceilidhboy in https://github.com/spatie/laravel-permission/pull/2694
+* \[Docs\] Fix typo in uuid.md by @levizoesch in https://github.com/spatie/laravel-permission/pull/2705
+* \[Docs\] Upgrade Guide - Add PR links to upgrade guide by @mraheelkhan in https://github.com/spatie/laravel-permission/pull/2716
+* \[Docs\] use more modern syntax for nullable return type by @galangaidilakbar in https://github.com/spatie/laravel-permission/pull/2719
+* \[Docs\] camelCase variable naming in example by @KamilWojtalak in https://github.com/spatie/laravel-permission/pull/2723
+* \[Docs\] Update using-policies.md by @marcleonhard in https://github.com/spatie/laravel-permission/pull/2741
+* \[Docs\] Example of pushing custom middleware before SubstituteBindings middleware by @WyattCast44 in https://github.com/spatie/laravel-permission/pull/2740
 
 #### Other
 
@@ -631,7 +644,7 @@ The aim for v7 is to modernize the codebase while keeping the upgrade path easy.
 
 * Use `->withPivot()` for teamed relationships (allows `getPivotColumns()`) by @juliangums in https://github.com/spatie/laravel-permission/pull/2679
 * Update docblock on `$role->hasPermissionTo()` to include `BackedEnum` by @drbyte co-authored by @SanderMuller
-* [Docs] Clarify that `$guard_name` can be an array by @angelej in https://github.com/spatie/laravel-permission/pull/2659
+* \[Docs\] Clarify that `$guard_name` can be an array by @angelej in https://github.com/spatie/laravel-permission/pull/2659
 * Fix misc typos in changelog by @szepeviktor in https://github.com/spatie/laravel-permission/pull/2686
 
 ### New Contributors
@@ -753,8 +766,8 @@ The aim for v7 is to modernize the codebase while keeping the upgrade path easy.
 ### What's Changed
 
 - Provide a default team_foreign_key value in case config file isn't upgraded yet or teams feature is unused. Fixes #2535
-- [Docs] Update unsetRelation() example in teams-permissions.md by @shdehnavi in https://github.com/spatie/laravel-permission/pull/2534
-- [Docs] Update link in direct-permissions.md by @sevannerse in https://github.com/spatie/laravel-permission/pull/2539
+- \[Docs\] Update unsetRelation() example in teams-permissions.md by @shdehnavi in https://github.com/spatie/laravel-permission/pull/2534
+- \[Docs\] Update link in direct-permissions.md by @sevannerse in https://github.com/spatie/laravel-permission/pull/2539
 
 ### New Contributors
 
@@ -775,10 +788,10 @@ The aim for v7 is to modernize the codebase while keeping the upgrade path easy.
 - Detach users on role/permission physical deletion by @erikn69 in https://github.com/spatie/laravel-permission/pull/2370
 - Rename clearClassPermissions method to clearPermissionsCollection by @erikn69 in https://github.com/spatie/laravel-permission/pull/2369
 - Use anonymous migrations (for L8+) by @erikn69 in https://github.com/spatie/laravel-permission/pull/2374
-- [BC] Return string on getPermissionClass(), getRoleClass() by @erikn69 in https://github.com/spatie/laravel-permission/pull/2368
+- \[BC\] Return string on getPermissionClass(), getRoleClass() by @erikn69 in https://github.com/spatie/laravel-permission/pull/2368
 - Only offer publishing when running in console by @erikn69 in https://github.com/spatie/laravel-permission/pull/2377
 - Don't add commands in web interface context by @angeljqv in https://github.com/spatie/laravel-permission/pull/2405
-- [BC] Fix Role->hasPermissionTo() signature to match HasPermissions trait by @erikn69 in https://github.com/spatie/laravel-permission/pull/2380
+- \[BC\] Fix Role->hasPermissionTo() signature to match HasPermissions trait by @erikn69 in https://github.com/spatie/laravel-permission/pull/2380
 - Force that getPermissionsViaRoles, hasPermissionViaRole must be used only by authenticable by @erikn69 in https://github.com/spatie/laravel-permission/pull/2382
 - fix BadMethodCallException: undefined methods hasAnyRole, hasAnyPermissions by @erikn69 in https://github.com/spatie/laravel-permission/pull/2381
 - Add PHPStan workflow with fixes by @erikn69 in https://github.com/spatie/laravel-permission/pull/2376
@@ -793,14 +806,14 @@ The aim for v7 is to modernize the codebase while keeping the upgrade path easy.
 - Fewer sqls in syncRoles, syncPermissions by @erikn69 in https://github.com/spatie/laravel-permission/pull/2423
 - Add middleware using static method by @jnoordsij in https://github.com/spatie/laravel-permission/pull/2424
 - Update PHPDocs for IDE autocompletion by @erikn69 in https://github.com/spatie/laravel-permission/pull/2437
-- [BC] Wildcard permissions algorithm performance improvements (ALERT: Breaking Changes) by @danharrin in https://github.com/spatie/laravel-permission/pull/2445
+- \[BC\] Wildcard permissions algorithm performance improvements (ALERT: Breaking Changes) by @danharrin in https://github.com/spatie/laravel-permission/pull/2445
 - Add withoutRole and withoutPermission scopes by @drbyte in https://github.com/spatie/laravel-permission/pull/2463
 - Add support for service-to-service Passport client by @SuperDJ in https://github.com/spatie/laravel-permission/pull/2467
 - Register OctaneReloadPermissions listener for Laravel Octane by @erikn69 in https://github.com/spatie/laravel-permission/pull/2403
 - Add guard name to exceptions by @drbyte in https://github.com/spatie/laravel-permission/pull/2481
 - Update contracts to allow for UUID by @drbyte in https://github.com/spatie/laravel-permission/pull/2480
 - Avoid triggering eloquent.retrieved event by @erikn69 in https://github.com/spatie/laravel-permission/pull/2498
-- [BC] Rename "Middlewares" namespace to "Middleware" by @drbyte in https://github.com/spatie/laravel-permission/pull/2499
+- \[BC\] Rename "Middlewares" namespace to "Middleware" by @drbyte in https://github.com/spatie/laravel-permission/pull/2499
 - `@haspermission` directive by @axlwild in https://github.com/spatie/laravel-permission/pull/2515
 - Add guard parameter to can() by @drbyte in https://github.com/spatie/laravel-permission/pull/2526
 
@@ -835,7 +848,7 @@ No functional changes. Just several small updates to the Documentation.
 
 ### What's Changed
 
-- [V5] Avoid triggering `eloquent.retrieved` event by @erikn69 in https://github.com/spatie/laravel-permission/pull/2490
+- \[V5\] Avoid triggering `eloquent.retrieved` event by @erikn69 in https://github.com/spatie/laravel-permission/pull/2490
 
 **Full Changelog**: https://github.com/spatie/laravel-permission/compare/5.10.2...5.11.0
 
@@ -851,7 +864,7 @@ No functional changes. Just several small updates to the Documentation.
 
 ### What's Changed
 
-- [V5] Fix artisan command `permission:show` output of roles with underscores by @erikn69 in https://github.com/spatie/laravel-permission/pull/2396
+- \[V5\] Fix artisan command `permission:show` output of roles with underscores by @erikn69 in https://github.com/spatie/laravel-permission/pull/2396
 
 **Full Changelog**: https://github.com/spatie/laravel-permission/compare/5.10.0...5.10.1
 
@@ -901,7 +914,7 @@ Apologies for the break caused by 5.9.0 !
 
 #### Administrative
 
-- [Docs] Link updated to match name change of related tool repo by @aliqasemzadeh in https://github.com/spatie/laravel-permission/pull/2253
+- \[Docs\] Link updated to match name change of related tool repo by @aliqasemzadeh in https://github.com/spatie/laravel-permission/pull/2253
 - Fix tests badge by @erikn69 in https://github.com/spatie/laravel-permission/pull/2300
 - Add Laravel Pint Support by @patinthehat in https://github.com/spatie/laravel-permission/pull/2269
 - Normalize composer.json by @patinthehat in https://github.com/spatie/laravel-permission/pull/2259
@@ -913,7 +926,7 @@ Apologies for the break caused by 5.9.0 !
 
 ### What's Changed
 
-- [Bugfix] Avoid checking permissions-via-roles on `Role` model (ref `Model::preventAccessingMissingAttributes()`) by @juliomotol in https://github.com/spatie/laravel-permission/pull/2227
+- \[Bugfix\] Avoid checking permissions-via-roles on `Role` model (ref `Model::preventAccessingMissingAttributes()`) by @juliomotol in https://github.com/spatie/laravel-permission/pull/2227
 
 ### New Contributors
 
@@ -929,8 +942,8 @@ Apologies for the break caused by 5.9.0 !
 
 ### Doc Updates
 
-- [Docs] Add syncPermissions() in role-permissions.md by @xorinzor in https://github.com/spatie/laravel-permission/pull/2235
-- [Docs] Fix broken Link that link to freek's blog post by @chengkangzai in https://github.com/spatie/laravel-permission/pull/2234
+- \[Docs\] Add syncPermissions() in role-permissions.md by @xorinzor in https://github.com/spatie/laravel-permission/pull/2235
+- \[Docs\] Fix broken Link that link to freek's blog post by @chengkangzai in https://github.com/spatie/laravel-permission/pull/2234
 
 ### New Contributors
 
@@ -1079,7 +1092,7 @@ Just a maintenance release.
 ### What's Changed
 
 - Custom primary keys tests(Only tests) by @erikn69 in https://github.com/spatie/laravel-permission/pull/2096
-- [PHP 8.2] Fix `${var}` string interpolation deprecation by @Ayesh in https://github.com/spatie/laravel-permission/pull/2117
+- \[PHP 8.2\] Fix `${var}` string interpolation deprecation by @Ayesh in https://github.com/spatie/laravel-permission/pull/2117
 - Use `getKey`, `getKeyName` instead of `id` by @erikn69 in https://github.com/spatie/laravel-permission/pull/2116
 - On WildcardPermission class use static instead of self for extending by @erikn69 in https://github.com/spatie/laravel-permission/pull/2111
 - Clear roles array after hydrate from cache by @angeljqv in https://github.com/spatie/laravel-permission/pull/2099
@@ -1110,9 +1123,9 @@ Just a maintenance release.
 
 - Update .gitattributes by @angeljqv in https://github.com/spatie/laravel-permission/pull/2065
 - Remove double semicolon from add_teams_fields.php.stub by @morganarnel in https://github.com/spatie/laravel-permission/pull/2067
-- [V5] Allow revokePermissionTo to accept Permission[] by @erikn69 in https://github.com/spatie/laravel-permission/pull/2014
-- [V5] Improve typing in role's findById and findOrCreate method by @itsfaqih in https://github.com/spatie/laravel-permission/pull/2022
-- [V5] Cache loader improvements by @erikn69 in https://github.com/spatie/laravel-permission/pull/1912
+- \[V5\] Allow revokePermissionTo to accept Permission\[\] by @erikn69 in https://github.com/spatie/laravel-permission/pull/2014
+- \[V5\] Improve typing in role's findById and findOrCreate method by @itsfaqih in https://github.com/spatie/laravel-permission/pull/2022
+- \[V5\] Cache loader improvements by @erikn69 in https://github.com/spatie/laravel-permission/pull/1912
 
 ## New Contributors
 
@@ -1125,7 +1138,7 @@ Just a maintenance release.
 
 ## What's Changed
 
-- [Fixes BIG bug] register blade directives after resolving blade compiler by @tabacitu in https://github.com/spatie/laravel-permission/pull/2048
+- \[Fixes BIG bug\] register blade directives after resolving blade compiler by @tabacitu in https://github.com/spatie/laravel-permission/pull/2048
 
 ## New Contributors
 
@@ -1164,7 +1177,7 @@ Just a maintenance release.
 
 ## What's Changed
 
-- [V5] Support for custom key names on Role,Permission by @erikn69 in https://github.com/spatie/laravel-permission/pull/1913
+- \[V5\] Support for custom key names on Role,Permission by @erikn69 in https://github.com/spatie/laravel-permission/pull/1913
 
 **Full Changelog**: https://github.com/spatie/laravel-permission/compare/5.3.1...5.3.2
 
@@ -1178,11 +1191,11 @@ Just a maintenance release.
 
 ## 5.2.0 - 2021-10-28
 
-- [V5] Fix detaching on all teams instead of only current #1888 by @erikn69 in https://github.com/spatie/laravel-permission/pull/1890
-- [V5] Add uuid compatibility support on teams by @erikn69 in https://github.com/spatie/laravel-permission/pull/1857
+- \[V5\] Fix detaching on all teams instead of only current #1888 by @erikn69 in https://github.com/spatie/laravel-permission/pull/1890
+- \[V5\] Add uuid compatibility support on teams by @erikn69 in https://github.com/spatie/laravel-permission/pull/1857
 - Adds setRoleClass method to PermissionRegistrar by @timschwartz in https://github.com/spatie/laravel-permission/pull/1867
 - Load permissions for preventLazyLoading by @bahramsadin in https://github.com/spatie/laravel-permission/pull/1884
-- [V5] Doc for `Super Admin` on teams by @erikn69 in https://github.com/spatie/laravel-permission/pull/1845
+- \[V5\] Doc for `Super Admin` on teams by @erikn69 in https://github.com/spatie/laravel-permission/pull/1845
 
 ## 5.1.1 - 2021-09-01
 
@@ -1233,7 +1246,7 @@ Just a maintenance release.
 - Fix bug when adding roles to a model that doesn't yet exist #1663
 - Enforce unique constraints on database level #1261
 - Changed PermissionRegistrar::initializeCache() public to allow reinitializing cache in custom situations. #1521
-- Use Eloquent\Collection instead of Support\Collection for consistency, collection merging, etc #1630
+- Use Eloquent\\Collection instead of Support\\Collection for consistency, collection merging, etc #1630
 
 This package now requires PHP 7.2.5 and Laravel 6.0 or higher.
 If you are on a PHP version below 7.2.5 or a Laravel version below 6.0 you can use an older version of this package.
@@ -1622,7 +1635,7 @@ The following changes are not "breaking", but worth making the updates to your a
 ```
 ## 2.19.1 - 2018-09-14
 
-- Spark-related fix to accommodate missing guard[providers] config
+- Spark-related fix to accommodate missing guard\[providers\] config
 
 ## 2.19.0 - 2018-09-10
 
@@ -1635,8 +1648,8 @@ The following changes are not "breaking", but worth making the updates to your a
 
 ## 2.17.1 - 2018-08-28
 
-- Require laravel/framework instead of illuminate/* starting from ~5.4.0
-- Removed old dependency for illuminate/database@~5.3.0 (Laravel 5.3 is not supported)
+- Require laravel/framework instead of illuminate/* starting from \~5.4.0
+- Removed old dependency for illuminate/database@\~5.3.0 (Laravel 5.3 is not supported)
 
 ## 2.17.0 - 2018-08-24
 

@@ -54,9 +54,9 @@ class ShowCommand extends Command
             );
 
             if ($teamsEnabled) {
-                $teams = $roles->groupBy($team_key)->values()->map(
+                $teams = $roles->groupBy($team_key)->map(
                     fn ($group, $id) => new TableCell('Team ID: '.($id ?: 'NULL'), ['colspan' => $group->count()])
-                );
+                )->values();
             }
 
             $this->table(
