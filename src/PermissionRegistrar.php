@@ -282,32 +282,53 @@ class PermissionRegistrar
     {
         $this->permissionsLookupIndex = [];
         $this->returnedPermissions = [];
-        $index = ['name' => [], 'id' => []];
+
+        if ($this->permissions->isEmpty()) {
+            return;
+        }
 
         if (! array_is_list($this->permissions->all())) {
             return;
         }
 
-        foreach ($this->permissions as $position => $permission) {
-            // Custom accessors and casts may depend on state outside the model.
-            if ($permission::class !== PermissionModel::class || $permission->getCasts() !== ['id' => 'int']) {
-                return;
-            }
+        // Hydration clones one model, so every permission has the same class and casts.
+        $permission = $this->permissions[0];
 
+        if ($permission::class !== PermissionModel::class) {
+            return;
+        }
+
+        if ($permission->getCasts() !== ['id' => 'int']) {
+            return;
+        }
+
+        $index = ['name' => [], 'id' => []];
+
+        foreach ($this->permissions as $position => $permission) {
             $attributes = $permission->getAttributes();
 
-            if (! is_string($attributes['name'] ?? null) || ! is_string($attributes['guard_name'] ?? null)) {
+            if (! is_string($attributes['name'] ?? null)) {
                 return;
             }
 
-            if (! isset($attributes['id']) || ! is_int($permission->getKey())) {
+            if (! is_string($attributes['guard_name'] ?? null)) {
+                return;
+            }
+
+            if (! isset($attributes['id'])) {
+                return;
+            }
+
+            $permissionId = $permission->getKey();
+
+            if (! is_int($permissionId)) {
                 return;
             }
 
             $guardName = $attributes['guard_name'];
 
             $index['name'][$guardName][$attributes['name']] ??= $position;
-            $index['id'][$guardName][$permission->getKey()] ??= $position;
+            $index['id'][$guardName][$permissionId] ??= $position;
         }
 
         $this->permissionsLookupIndex = $index;
