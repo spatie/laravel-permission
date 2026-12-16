@@ -2,6 +2,32 @@
 
 All notable changes to `laravel-permission` will be documented in this file
 
+## 8.6.4 - 2026-12-16
+
+### Fixed
+
+- Respect the requested guard when `hasExactRoles()` counts assigned roles.
+- Revoke arrays of permission IDs and UUIDs correctly, including mixed arrays of names, IDs, and models. Preserve model identity when a permission name looks like a UUID.
+- Align permission marks with their roles in `permission:show` when teams are enabled.
+- Keep role-side model assignments within the current team, including assigning the same global role to a user in more than one team.
+
+### Team behavior change
+
+With teams enabled, **`removeFromModels()` and `syncModels()` now only touch assignments in the current team**, selected with `setPermissionsTeamId()`. Assignments in other teams remain unchanged. Previously, these methods could remove assignments across all teams.
+
+`assignToModels()` now also checks existing assignments within the current team, so an assignment in another team no longer prevents the new assignment. These role-side methods now follow the same team scope as the user-side role methods.
+
+Applications that intentionally used role-side removal or syncing across teams must perform those operations explicitly for each team. Behavior with teams disabled and dependency requirements are unchanged.
+
+### Documentation
+
+- Document the team scope of role-side assignment methods and the supported permission input types.
+- Include the documentation-only guidance already on main for the `teams()` method collision with Laravel's starter kits (#3004).
+
+Thanks to @shalinidevi-dev for the fixes in #2996.
+
+**Full changelog**: https://github.com/spatie/laravel-permission/compare/8.6.3...8.6.4
+
 ## 8.6.3 - 2026-12-15
 
 ### Improved
