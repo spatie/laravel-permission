@@ -43,6 +43,14 @@ return [
          * will be used to resolve those IDs. If null, defaults to the guard's model.
          */
         'default_model' => null,
+
+        /*
+         * Whether to enable performance optimizations when using custom models.
+         * By default, these optimizations are only applied to the package's default
+         * models, as custom scopes, observers, accessors, and casts may affect
+         * the attributes being cached or depend on external state.
+         */
+        'optimize_custom_models' => false,
     ],
 
     'table_names' => [

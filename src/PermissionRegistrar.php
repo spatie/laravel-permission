@@ -294,11 +294,11 @@ class PermissionRegistrar
         // Hydration clones one model, so every permission has the same class and casts.
         $permission = $this->permissions[0];
 
-        if ($permission::class !== PermissionModel::class) {
+        if ($permission::class !== PermissionModel::class && ! config('permission.models.optimize_custom_models')) {
             return;
         }
 
-        if ($permission->getCasts() !== ['id' => 'int']) {
+        if (array_intersect_key($permission->getCasts(), array_flip([$permission->getKeyName(), 'name', 'guard_name'])) !== [$permission->getKeyName() => 'int']) {
             return;
         }
 
@@ -315,7 +315,7 @@ class PermissionRegistrar
                 return;
             }
 
-            if (! isset($attributes['id'])) {
+            if (! isset($attributes[$permission->getKeyName()])) {
                 return;
             }
 
@@ -359,10 +359,12 @@ class PermissionRegistrar
             return false;
         }
 
-        if ($attribute === 'id' && ! is_int($value)) {
+        if ($attribute === (new $this->permissionClass)->getKeyName() && ! is_int($value)) {
             if (! is_string($value) || (string) (int) $value !== $value) {
                 return false;
             }
+
+            $attribute = 'id';
         }
 
         $position = $this->permissionsLookupIndex[$attribute][$params['guard_name']][$value] ?? null;
@@ -375,7 +377,7 @@ class PermissionRegistrar
         // Returned models are shared and mutable, even after syncOriginal().
         // Checking only the candidate would miss an earlier model renamed to match it.
         foreach ($this->returnedPermissions as [$permission, $attributes]) {
-            if ($permission->getCasts() !== ['id' => 'int'] || $permission->getAttributes() !== $attributes) {
+            if (array_intersect_key($permission->getCasts(), array_flip([$permission->getKeyName(), 'name', 'guard_name'])) !== [$permission->getKeyName() => 'int'] || $permission->getAttributes() !== $attributes) {
                 $this->permissionsLookupIndex = $this->returnedPermissions = [];
 
                 return false;
@@ -446,11 +448,11 @@ class PermissionRegistrar
     protected function getPermissionsWithRoles(): Collection
     {
         // Custom hydration, scopes and observers can change the attributes being cached.
-        if ($this::class !== self::class || $this->permissionClass !== PermissionModel::class || $this->roleClass !== RoleModel::class) {
+        if ($this::class !== self::class || ([$this->permissionClass, $this->roleClass] !== [PermissionModel::class, RoleModel::class] && ! config('permission.models.optimize_custom_models'))) {
             return $this->permissionClass::select()->with('roles')->get();
         }
 
-        foreach ([new PermissionModel, new RoleModel] as $model) {
+        foreach ([new $this->permissionClass, new $this->roleClass] as $model) {
             if ($model->getGlobalScopes() || $model::getEventDispatcher()?->hasListeners('eloquent.retrieved: '.$model::class)) {
                 return $this->permissionClass::select()->with('roles')->get();
             }
