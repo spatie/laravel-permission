@@ -2,6 +2,19 @@
 
 All notable changes to `laravel-permission` will be documented in this file
 
+## 8.6.5 - 2026-12-16
+
+### Improved
+
+- Reduce work when loading cached permissions by checking the shared model class and casts once, rather than for every permission (#3005).
+- Keep validating each permission's attributes so observer-modified names, guards and IDs retain their existing lookup behavior.
+
+This patch changes no public APIs, configuration, dependency requirements or cache format. Custom models and unsupported lookup shapes continue to use the existing fallback.
+
+Thanks to @parallels999 for the contribution in #3005.
+
+**Full changelog**: https://github.com/spatie/laravel-permission/compare/8.6.4...8.6.5
+
 ## 8.6.4 - 2026-12-16
 
 ### Fixed
