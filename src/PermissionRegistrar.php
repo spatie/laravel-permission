@@ -284,28 +284,28 @@ class PermissionRegistrar
         $this->returnedPermissions = [];
         $index = ['name' => [], 'id' => []];
 
-        if (! array_is_list($this->permissions->all())) {
+        if (! array_is_list($this->permissions->all()) || !count($this->permissions)) {
+            return;
+        }
+
+        // Custom accessors and casts may depend on state outside the model.
+        $permission = $this->permissions[0];
+        if ($permission::class !== PermissionModel::class || $permission->getCasts() !== ['id' => 'int']) {
+            return;
+        }
+
+        $attributes = $permission->getAttributes();
+        if (! is_string($attributes['name'] ?? null) || ! is_string($attributes['guard_name'] ?? null)) {
+            return;
+        }
+
+        if (! isset($attributes['id']) || ! is_int($permission->getKey())) {
             return;
         }
 
         foreach ($this->permissions as $position => $permission) {
-            // Custom accessors and casts may depend on state outside the model.
-            if ($permission::class !== PermissionModel::class || $permission->getCasts() !== ['id' => 'int']) {
-                return;
-            }
-
             $attributes = $permission->getAttributes();
-
-            if (! is_string($attributes['name'] ?? null) || ! is_string($attributes['guard_name'] ?? null)) {
-                return;
-            }
-
-            if (! isset($attributes['id']) || ! is_int($permission->getKey())) {
-                return;
-            }
-
             $guardName = $attributes['guard_name'];
-
             $index['name'][$guardName][$attributes['name']] ??= $position;
             $index['id'][$guardName][$permission->getKey()] ??= $position;
         }
