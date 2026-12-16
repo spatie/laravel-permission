@@ -426,6 +426,32 @@ it('preserves lookup comparisons when the primary key is excluded from the cache
         ->toBe('edit-articles');
 });
 
+it('preserves lookup comparisons when an observer changes a later permission', function (string $attribute, mixed $value, array $params) {
+    SpatiePermission::retrieved(function (SpatiePermission $permission) use ($attribute, $value): void {
+        if ($permission->name === 'edit-news') {
+            $permission->setAttribute($attribute, $value);
+        }
+    });
+
+    $registrar = app(PermissionRegistrar::class);
+    $registrar->forgetCachedPermissions();
+
+    $expectedAttributes = ['name' => 'edit-news', 'guard_name' => 'web'];
+    $expectedAttributes[$attribute] = $value;
+
+    expect($registrar->getPermissions($params, true)->first()?->getAttributes())
+        ->toMatchArray($expectedAttributes);
+
+    $registrar->clearPermissionsCollection();
+
+    expect($registrar->getPermissions($params, true)->first()?->getAttributes())
+        ->toMatchArray($expectedAttributes);
+})->with([
+    'non-string name' => ['name', true, ['name' => 'anything', 'guard_name' => 'web']],
+    'non-string guard' => ['guard_name', true, ['name' => 'edit-news', 'guard_name' => 'admin']],
+    'null key' => ['id', null, ['id' => 0, 'guard_name' => 'web']],
+]);
+
 it('invalidates lookups after saved name and guard changes and deletion', function () {
     $permission = SpatiePermission::findByName('edit-articles');
     $id = $permission->getKey();
