@@ -27,6 +27,31 @@ Also, if you want to use a custom foreign key for teams you set it in the permis
 ],
 ```
 
+## Using Laravel's Starter Kits with Teams
+
+The `HasRoles` trait has a `teams()` relation. Laravel's starter kits with teams add a `HasTeams` trait to the `User` model that also has a `teams()` method, so using both causes a fatal error:
+
+```
+Trait method App\Concerns\HasTeams::teams has not been applied as App\Models\User::teams, because of collision with Spatie\Permission\Traits\HasRoles::teams
+```
+
+This happens whether or not the teams feature of this package is enabled. Keep the starter kit's `teams()`, since the kit relies on it, and give this package's relation another name:
+
+```php
+use App\Concerns\HasTeams;
+use Spatie\Permission\Traits\HasRoles;
+
+class User extends Authenticatable
+{
+    use HasRoles, HasTeams {
+        HasTeams::teams insteadof HasRoles;
+        HasRoles::teams as permissionTeams;
+    }
+}
+```
+
+The package does not call `teams()` itself, so roles and permissions keep working. Use `$user->permissionTeams` when you need the teams the user has roles in.
+
 ## Working with Teams Permissions
 
 After implementing a solution for selecting a team on the authentication process 
