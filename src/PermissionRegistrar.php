@@ -284,7 +284,7 @@ class PermissionRegistrar
         $this->returnedPermissions = [];
         $index = ['name' => [], 'id' => []];
 
-        if (! array_is_list($this->permissions->all()) || !count($this->permissions)) {
+        if (! array_is_list($this->permissions->all()) || ! count($this->permissions)) {
             return;
         }
 
