@@ -3,7 +3,6 @@
 namespace Spatie\Permission\Commands;
 
 use Illuminate\Console\Command;
-use Spatie\Permission\Contracts\Role;
 use Spatie\Permission\Contracts\Role as RoleContract;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -49,7 +48,7 @@ class AssignRoleCommand extends Command
         $teamIdAux = getPermissionsTeamId();
         setPermissionsTeamId($this->option('team-id') ?: null);
 
-        /** @var Role $roleClass */
+        /** @var RoleContract $roleClass */
         $roleClass = app(RoleContract::class);
 
         $role = $roleClass::findOrCreate($roleName, $guardName);

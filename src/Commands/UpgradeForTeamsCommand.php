@@ -23,7 +23,7 @@ class UpgradeForTeamsCommand extends Command
         }
 
         $this->line('');
-        $this->info('The teams feature setup is going to add a migration and a model');
+        $this->info('The teams feature setup is going to add a migration');
 
         $existingMigrations = $this->alreadyExistingMigrations();
 
