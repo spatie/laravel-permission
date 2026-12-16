@@ -360,6 +360,15 @@ it('can give and revoke permissions models array', function () {
     expect($this->testUserRole->permissions()->count())->toEqual(0);
 });
 
+it('can revoke a permission model array when a name looks like a uuid', function () {
+    $permission = app(Permission::class)::create(['name' => '3fc16114-ec20-4be3-9fb0-35c328557001']);
+
+    $this->testUserRole->givePermissionTo([$permission, 'edit-blog']);
+    $this->testUserRole->revokePermissionTo([$permission]);
+
+    expect($this->testUserRole->fresh()->getPermissionNames()->all())->toBe(['edit-blog']);
+});
+
 it('can give and revoke permissions models collection', function () {
     $models = app(Permission::class)::whereIn('name', ['edit-articles', 'edit-news'])->get();
 

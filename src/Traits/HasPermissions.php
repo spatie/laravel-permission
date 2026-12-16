@@ -541,7 +541,7 @@ trait HasPermissions
         }
 
         if (is_array($permissions)) {
-            $permissions = array_map(fn ($permission) => $permission instanceof Permission ? $permission->name : enum_value($permission), $permissions);
+            $permissions = array_map(fn ($permission) => $permission instanceof Permission ? $permission->getKey() : enum_value($permission), $permissions);
 
             [$ids, $names] = collect($permissions)
                 ->partition(fn ($permission) => is_int($permission) || PermissionRegistrar::isUid($permission));
