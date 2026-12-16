@@ -359,8 +359,8 @@ class PermissionRegistrar
             return false;
         }
 
-        if ($attribute === (new $this->permissionClass)->getKeyName() && ! is_int($value)) {
-            if (! is_string($value) || (string) (int) $value !== $value) {
+        if ($attribute === (new $this->permissionClass)->getKeyName()) {
+            if (! is_int($value) && (! is_string($value) || (string) (int) $value !== $value)) {
                 return false;
             }
 
