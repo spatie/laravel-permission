@@ -43,13 +43,9 @@ Each part can also contain wildcards (`*`). So let's say we assign the following
 ```php
 Permission::create(['name'=>'posts.*']);
 $user->givePermissionTo('posts.*');
-// is the same as
-Permission::create(['name'=>'posts']);
-$user->givePermissionTo('posts');
 ```
 
-Given the example above, everyone who is assigned to this permission will be allowed every action on posts. It is not necessary to use a 
-wildcard on the last part of the string. This is automatically assumed.
+Everyone assigned this permission will be allowed every action on posts:
 
 ```php
 // will be true
@@ -58,6 +54,8 @@ $user->can('posts.edit');
 $user->can('posts.delete');
 ```
 (Note that the `posts.create` and `posts.edit` and `posts.delete` permissions must also be created.)
+
+Assigning `posts` grants both `posts` itself and permissions with additional parts, such as `posts.create`. Assigning `posts.*` grants permissions with at least one part after `posts`, but does not grant `posts` itself. A user assigned only `posts.*` will fail a `$user->can('posts')` check because a trailing wildcard does not match an omitted part.
 
 ## Meaning of the * Asterisk
 
