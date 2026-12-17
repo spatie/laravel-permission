@@ -94,7 +94,9 @@ class WildcardPermission implements Wildcard
         }
 
         if (empty($permission)) {
-            return false;
+            // Trailing wildcards cover everything, so 'posts.*' implies 'posts' just like 'posts' does
+            return array_key_exists(static::WILDCARD_TOKEN, $index)
+                && $this->checkIndex($permission, $index[static::WILDCARD_TOKEN]);
         }
 
         $firstPermission = array_shift($permission);

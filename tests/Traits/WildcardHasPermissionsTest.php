@@ -28,6 +28,28 @@ it('can check wildcard permission', function () {
     expect($user1->hasPermissionTo('projects.view'))->toBeFalse();
 });
 
+it('can check a permission that a wildcard ends past', function () {
+    app('config')->set('permission.enable_wildcard_permission', true);
+
+    $user1 = User::create(['email' => 'user1@test.com']);
+
+    Permission::create(['name' => 'posts']);
+    Permission::create(['name' => 'news']);
+    Permission::create(['name' => 'news.create']);
+    Permission::create(['name' => 'articles']);
+
+    $user1->givePermissionTo([
+        Permission::create(['name' => 'posts.*']),
+        Permission::create(['name' => 'news.*.*']),
+        Permission::create(['name' => 'articles.*.123']),
+    ]);
+
+    expect($user1->hasPermissionTo('posts'))->toBeTrue();
+    expect($user1->hasPermissionTo('news'))->toBeTrue();
+    expect($user1->hasPermissionTo('news.create'))->toBeTrue();
+    expect($user1->hasPermissionTo('articles'))->toBeFalse();
+});
+
 it('can check wildcard permission for a non default guard', function () {
     app('config')->set('permission.enable_wildcard_permission', true);
 
