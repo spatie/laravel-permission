@@ -2,6 +2,19 @@
 
 All notable changes to `laravel-permission` will be documented in this file
 
+## 8.6.6 - 2026-12-23
+
+### Fixed
+
+- Allow `assignToModels()`, `syncModels()` and `removeFromModels()` to accept model instances when the role's guard has no provider (#3009, fixes #3008).
+- Preserve existing role assignments when `syncModels()` cannot resolve the model class for raw IDs. Roll back the deletion and replacement inserts if a later insert fails.
+
+Model-class resolution for IDs and current-team scoping remain unchanged.
+
+Thanks to @arnavsharma93 for the report and contribution.
+
+**Full changelog**: https://github.com/spatie/laravel-permission/compare/8.6.5...8.6.6
+
 ## 8.6.5 - 2026-12-16
 
 ### Improved
