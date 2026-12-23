@@ -15,6 +15,7 @@ use Spatie\Permission\Contracts\Role;
 use Spatie\Permission\Events\RoleAttachedEvent;
 use Spatie\Permission\Events\RoleDetachedEvent;
 use Spatie\Permission\PermissionRegistrar;
+use Spatie\Permission\Relations\DistinctMorphToMany;
 use Spatie\Permission\Support\Config;
 use TypeError;
 
@@ -130,13 +131,20 @@ trait HasRoles
             return $this->permissions()->whereRaw('1 = 0');
         }
 
-        return $this->morphToMany(
-            Config::teamModel(),
+        $team = $this->newRelatedInstance(Config::teamModel());
+
+        // The pivot holds one row per role, so counts must be distinct too.
+        return new DistinctMorphToMany(
+            $team->newQuery(),
+            $this,
             'model',
             Config::modelHasRolesTable(),
             Config::morphKey(),
-            Config::teamForeignKey()
-        )->distinct();
+            Config::teamForeignKey(),
+            $this->getKeyName(),
+            $team->getKeyName(),
+            $this->guessBelongsToManyRelation()
+        );
     }
 
     /**

@@ -72,6 +72,107 @@ it('returns the teams a user belongs to via the teams relation', function () {
     expect($teams->pluck('id')->all())->toEqualCanonicalizing([1, 2]);
 });
 
+it('counts each team once when a user has several roles in it', function () {
+    Team::create(['id' => 1, 'name' => 'Team One']);
+    Team::create(['id' => 2, 'name' => 'Team Two']);
+
+    $user = User::create(['email' => 'user1@test.com']);
+
+    setPermissionsTeamId(1);
+    $user->assignRole('testRole', 'testRole2');
+
+    expect($user->teams()->get())->toHaveCount(1);
+    expect($user->teams()->count())->toBe(1);
+    expect($user->teams()->orderBy('name')->paginate()->total())->toBe(1);
+    expect(User::withCount('teams')->find($user->id)->teams_count)->toEqual(1);
+    expect(User::has('teams', '>=', 2)->count())->toBe(0);
+
+    setPermissionsTeamId(2);
+    $user->assignRole('testRole', 'testRole2');
+
+    expect($user->teams()->count())->toBe(2);
+    expect($user->teams()->paginate(1)->total())->toBe(2);
+    expect($user->loadCount('teams')->teams_count)->toEqual(2);
+});
+
+it('keeps the same counts after the teams relation has fetched its rows', function (string $fetch) {
+    Team::create(['id' => 1, 'name' => 'Team One']);
+
+    $user = User::create(['email' => 'user1@test.com']);
+
+    setPermissionsTeamId(1);
+    $user->assignRole('testRole', 'testRole2');
+
+    $teams = $user->teams();
+    $teams->{$fetch}();
+
+    expect($teams->count())->toBe(1);
+    expect($teams->paginate()->total())->toBe(1);
+
+    $withRole = $user->teams()->withPivot('role_test_id');
+    $withRole->{$fetch}();
+
+    expect($withRole->count())->toBe(2);
+    expect($withRole->paginate()->total())->toBe(2);
+})->with(['get', 'first', 'paginate']);
+
+it('counts one row per role when the teams relation selects the role', function () {
+    Team::create(['id' => 1, 'name' => 'Team One']);
+
+    $user = User::create(['email' => 'user1@test.com']);
+
+    setPermissionsTeamId(1);
+    $user->assignRole('testRole', 'testRole2');
+
+    $withPivot = fn () => $user->teams()->withPivot('role_test_id');
+
+    expect($withPivot()->get())->toHaveCount(2);
+    expect($withPivot()->count())->toBe(2);
+    expect($withPivot()->paginate(1)->total())->toBe(2);
+
+    $selected = fn () => $user->teams()->select('teams.*', 'model_has_roles.role_test_id');
+
+    expect($selected()->get())->toHaveCount(2);
+    expect($selected()->count())->toBe(2);
+    expect($selected()->paginate(1)->total())->toBe(2);
+
+    // Columns of the team itself still give one row per team.
+    expect($user->teams()->select('teams.id', 'teams.name')->count())->toBe(1);
+    expect($user->teams()->paginate(15, ['teams.id', 'teams.name'])->total())->toBe(1);
+});
+
+it('counts grouped having and union queries on the teams relation', function () {
+    Team::create(['id' => 1, 'name' => 'Team One']);
+    Team::create(['id' => 2, 'name' => 'Team Two']);
+
+    $user = User::create(['email' => 'user1@test.com']);
+    $other = User::create(['email' => 'user2@test.com']);
+
+    setPermissionsTeamId(1);
+    $user->assignRole('testRole', 'testRole2');
+
+    setPermissionsTeamId(2);
+    $other->assignRole('testRole');
+
+    $grouped = $user->teams()->select('teams.id')->groupBy('teams.id')->havingRaw('count(*) > 1');
+
+    expect($grouped->count())->toBe(1);
+
+    $ids = $user->teams()->select('teams.id')->union($other->teams()->select('teams.id'));
+
+    expect($ids->count())->toBe(2);
+
+    // paginate() adds the team and pivot columns to the first query only.
+    $union = $user->teams()->union($other->teams()->select(
+        'teams.*',
+        'model_test_id as pivot_model_test_id',
+        'model_has_roles.team_test_id as pivot_team_test_id',
+        'model_type as pivot_model_type',
+    ));
+
+    expect($union->paginate()->total())->toBe(2);
+});
+
 it('isolates roles and permissions and restores them after callbacks', function (bool $wildcards, bool $throws) {
     config()->set('permission.enable_wildcard_permission', $wildcards);
 
