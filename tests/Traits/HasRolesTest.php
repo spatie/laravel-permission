@@ -14,6 +14,7 @@ use Spatie\Permission\Exceptions\RoleDoesNotExist;
 use Spatie\Permission\PermissionRegistrar;
 use Spatie\Permission\Tests\TestSupport\TestModels\Admin;
 use Spatie\Permission\Tests\TestSupport\TestModels\SoftDeletingUser;
+use Spatie\Permission\Tests\TestSupport\TestModels\TestRoleIdEnum;
 use Spatie\Permission\Tests\TestSupport\TestModels\TestRolePermissionsEnum;
 use Spatie\Permission\Tests\TestSupport\TestModels\User;
 use Spatie\Permission\Tests\TestSupport\TestModels\UserWithoutHasRoles;
@@ -101,6 +102,30 @@ it('can assign and remove a role using enums', function () {
     $this->testUser->removeRole($enum1);
 
     expect($this->testUser->hasRole($enum1))->toBeFalse();
+});
+
+it('can check a role using int backed enums', function () {
+    $enum1 = TestRoleIdEnum::TestRole;
+    $enum2 = TestRoleIdEnum::TestRole2;
+
+    $this->testUser->assignRole($enum1);
+
+    expect($this->testUser->hasRole($enum1))->toBeTrue();
+    expect($this->testUser->hasRole($enum1, 'web'))->toBeTrue();
+    expect($this->testUser->hasRole($enum1, 'admin'))->toBeFalse();
+    expect($this->testUser->hasRole($enum2))->toBeFalse();
+    expect($this->testUser->hasAnyRole($enum2, $enum1))->toBeTrue();
+    expect($this->testUser->hasAllRoles($enum1))->toBeTrue();
+    expect($this->testUser->hasAllRoles([$enum1, 'testRole']))->toBeTrue();
+    expect($this->testUser->hasAllRoles([$enum1, $enum2]))->toBeFalse();
+    expect($this->testUser->hasAllRoles([$enum1], 'admin'))->toBeFalse();
+    expect($this->testUser->hasExactRoles($enum1))->toBeTrue();
+    expect($this->testUser->hasExactRoles([$enum1]))->toBeTrue();
+
+    $this->testUser->assignRole($enum2);
+
+    expect($this->testUser->hasAllRoles([$enum1, $enum2]))->toBeTrue();
+    expect($this->testUser->hasExactRoles([$enum2, $enum1]))->toBeTrue();
 });
 
 it('can scope a role using enums', function () {

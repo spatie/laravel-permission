@@ -351,6 +351,11 @@ trait HasRoles
         if ($roles instanceof BackedEnum) {
             $roles = $roles->value;
 
+            // int backed enums hold role ids, as in assignRole()
+            if (is_int($roles)) {
+                return $this->hasRole($roles, $guard);
+            }
+
             return $this->roles
                 ->when($guard, fn ($q) => $q->where('guard_name', $guard))
                 ->pluck('name')
@@ -418,7 +423,7 @@ trait HasRoles
     {
         $this->loadMissing('roles');
 
-        $roles = enum_value($roles);
+        $roles = $roles instanceof BackedEnum && is_int($roles->value) ? [$roles] : enum_value($roles);
 
         if (is_string($roles) && str_contains($roles, '|')) {
             $roles = $this->convertPipeToArray($roles);
@@ -432,7 +437,11 @@ trait HasRoles
             return $this->hasRole($roles, $guard);
         }
 
-        $roles = collect()->make($roles)->map(fn ($role) => $role instanceof Role ? $role->name : enum_value($role));
+        // int backed enums hold role ids, so they cannot be compared with role names
+        [$enumIds, $roles] = collect()->make($roles)
+            ->partition(fn ($role) => $role instanceof BackedEnum && is_int($role->value));
+
+        $roles = $roles->map(fn ($role) => $role instanceof Role ? $role->name : enum_value($role));
 
         $roleNames = $guard
             ? $this->roles->where('guard_name', $guard)->pluck('name')
@@ -440,7 +449,8 @@ trait HasRoles
 
         $roleNames = $roleNames->transform(fn ($roleName) => enum_value($roleName));
 
-        return $roles->intersect($roleNames) == $roles;
+        return $enumIds->every(fn ($role) => $this->hasRole($role, $guard))
+            && $roles->intersect($roleNames) == $roles;
     }
 
     /**
