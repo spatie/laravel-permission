@@ -1,6 +1,8 @@
 <?php
 
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -124,6 +126,34 @@ it('can setup teams upgrade', function () {
         unlink($file);
     }
 });
+
+it('can setup teams upgrade with a renamed roles table', function (string $createdAs) {
+    $createTables = require __DIR__.'/../../database/migrations/create_permission_tables.php.stub';
+    $createTables->down();
+
+    config()->set('permission.testing', false); // otherwise the team column already exists
+    config()->set('permission.table_names.roles', $createdAs);
+    $createTables->up();
+
+    if ($createdAs !== 'acl_roles') {
+        Schema::rename($createdAs, 'acl_roles');
+        config()->set('permission.table_names.roles', 'acl_roles');
+    }
+
+    config()->set('permission.teams', true);
+    $addTeamsFields = require __DIR__.'/../../database/migrations/add_teams_fields.php.stub';
+    $addTeamsFields->up();
+
+    DB::table('acl_roles')->insert([
+        ['team_test_id' => 1, 'name' => 'new-role', 'guard_name' => 'web'],
+        ['team_test_id' => 2, 'name' => 'new-role', 'guard_name' => 'web'],
+    ]);
+
+    expect(DB::table('acl_roles')->count())->toBe(2);
+})->with([
+    'created with the new name' => 'acl_roles',
+    'renamed after creation' => 'roles',
+]);
 
 it('fails to setup teams when the teams feature is disabled', function () {
     config()->set('permission.teams', false);
