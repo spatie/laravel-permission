@@ -65,15 +65,17 @@ trait HasAssignedModels
     {
         $groupedModels = $this->groupModelsByMorphClass($models, $modelClass);
 
-        if ($this->exists) {
-            $this->newPivotQueryForRole()->delete();
-        }
+        $this->getConnection()->transaction(function () use ($groupedModels) {
+            if ($this->exists) {
+                $this->newPivotQueryForRole()->delete();
+            }
 
-        $teamPivot = $this->teamPivot();
+            $teamPivot = $this->teamPivot();
 
-        foreach ($groupedModels as $morphClass => $ids) {
-            $this->relationForModel($morphClass)->attach($ids, $teamPivot);
-        }
+            foreach ($groupedModels as $morphClass => $ids) {
+                $this->relationForModel($morphClass)->attach($ids, $teamPivot);
+            }
+        });
 
         $this->unsetRelation('users');
 
