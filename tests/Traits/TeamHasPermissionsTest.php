@@ -537,7 +537,8 @@ it('does not run unnecessary sqls when assigning new permissions', function () {
     $this->testUser->syncPermissions($this->testUserPermission, $permission2);
     DB::disableQueryLog();
 
-    $necessaryQueriesCount = 2;
+    // Teams reloads relation, adding an extra query
+    $necessaryQueriesCount = 3;
 
     expect(DB::getQueryLog())->toHaveCount($necessaryQueriesCount);
 });
@@ -727,6 +728,31 @@ it('can assign same and different permission on same user on different teams', f
         ->toEqual(collect(['edit-articles', 'edit-blog']));
     expect($this->testUser->hasAllDirectPermissions(['edit-articles', 'edit-blog']))->toBeTrue();
     expect($this->testUser->hasAllDirectPermissions(['edit-articles', 'edit-news']))->toBeFalse();
+});
+
+it('can give a permission after switching teams while the permissions are loaded', function () {
+    setPermissionsTeamId(1);
+    $this->testUser->givePermissionTo('edit-articles');
+    expect($this->testUser->hasDirectPermission('edit-articles'))->toBeTrue();
+
+    setPermissionsTeamId(2);
+    $this->testUser->givePermissionTo('edit-articles');
+
+    expect($this->testUser->fresh()->getPermissionNames()->all())->toBe(['edit-articles']);
+});
+
+it('does not give a permission twice after switching teams while the permissions are loaded', function () {
+    setPermissionsTeamId(2);
+    $this->testUser->givePermissionTo('edit-articles');
+
+    setPermissionsTeamId(1);
+    expect($this->testUser->hasDirectPermission('edit-articles'))->toBeFalse();
+
+    setPermissionsTeamId(2);
+    $this->testUser->givePermissionTo('edit-articles', 'edit-news');
+
+    expect($this->testUser->fresh()->getPermissionNames()->sort()->values()->all())
+        ->toBe(['edit-articles', 'edit-news']);
 });
 
 it('can list all the coupled permissions both directly and via roles on same user on different teams', function () {
