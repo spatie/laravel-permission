@@ -1,9 +1,12 @@
 <?php
 
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Spatie\Permission\Support\Config;
+use Spatie\Permission\Tests\TestSupport\TestModels\Admin;
+use Spatie\Permission\Tests\TestSupport\TestModels\Manager;
 use Spatie\Permission\Tests\TestSupport\TestModels\User;
 
 it('can sync models to a role', function () {
@@ -299,3 +302,87 @@ it('uses config default_model when resolving IDs', function () {
 
     expect($user1->fresh()->hasRole($this->testUserRole))->toBeTrue();
 });
+
+it('accepts model instances when the role guard has no provider', function (bool $configuredGuard) {
+    if ($configuredGuard) {
+        config()->set('auth.guards.jwt', ['driver' => 'session', 'provider' => null]);
+    }
+
+    $role = Role::create(['name' => 'partner', 'guard_name' => 'jwt']);
+    $manager1 = Manager::create(['email' => 'manager1@test.com']);
+    $manager2 = Manager::create(['email' => 'manager2@test.com']);
+
+    $role->assignToModels($manager1);
+    expect($manager1->fresh()->hasRole($role))->toBeTrue();
+
+    $role->syncModels($manager2);
+    expect($manager1->fresh()->hasRole($role))->toBeFalse()
+        ->and($manager2->fresh()->hasRole($role))->toBeTrue();
+
+    $role->removeFromModels($manager2);
+    expect($manager2->fresh()->hasRole($role))->toBeFalse();
+})->with([false, true]);
+
+it('keeps existing assignments when syncing IDs without a resolvable model class', function () {
+    $role = Role::create(['name' => 'partner', 'guard_name' => 'jwt']);
+    $manager = Manager::create(['email' => 'manager@test.com']);
+    $manager->assignRole($role);
+
+    expect(fn () => $role->syncModels([$manager->getKey()]))->toThrow(TypeError::class);
+    expect($manager->fresh()->hasRole($role))->toBeTrue();
+});
+
+it('can clear assignments when the role guard has no provider', function () {
+    $role = Role::create(['name' => 'partner', 'guard_name' => 'jwt']);
+    $manager = Manager::create(['email' => 'manager@test.com']);
+    $manager->assignRole($role);
+
+    expect($role->syncModels([]))->toBe($role);
+    expect($manager->fresh()->hasRole($role))->toBeFalse();
+});
+
+it('resolves raw IDs without a guard provider using the explicit or configured class', function (bool $explicitClass) {
+    config()->set('permission.models.default_model', $explicitClass ? User::class : Manager::class);
+
+    $role = Role::create(['name' => 'partner', 'guard_name' => 'jwt']);
+    $manager = Manager::create(['email' => 'manager@test.com']);
+    $modelClass = $explicitClass ? Manager::class : null;
+
+    $role->assignToModels($manager->getKey(), $modelClass);
+    expect($manager->fresh()->hasRole($role))->toBeTrue();
+
+    $role->syncModels([$manager, $manager->getKey()], $modelClass);
+    expect($manager->fresh()->roles)->toHaveCount(1);
+
+    $role->removeFromModels($manager->getKey(), $modelClass);
+    expect($manager->fresh()->hasRole($role))->toBeFalse();
+})->with([false, true]);
+
+it('rolls back all assignment changes when a later model group fails to sync', function (bool $teams, bool $nonDefaultConnection) {
+    if ($teams) {
+        $this->setUpTeams();
+    }
+
+    $role = $this->testUserRole;
+    $this->testUser->assignRole($role);
+    $this->testUser->assignRole('testRole2');
+
+    if ($teams) {
+        setPermissionsTeamId(2);
+        $this->testUser->assignRole($role);
+    }
+
+    $newUser = User::create(['email' => 'new@test.com']);
+    $connection = $role->getConnection();
+    $assignments = $connection->table(Config::modelHasRolesTable())->get();
+
+    if ($nonDefaultConnection) {
+        $role->setConnection($connection->getName());
+        config()->set('database.connections.other', config('database.connections.sqlite'));
+        config()->set('database.default', 'other');
+    }
+
+    expect(fn () => $role->syncModels([$newUser, new Admin]))->toThrow(QueryException::class);
+
+    expect($connection->table(Config::modelHasRolesTable())->get())->toEqual($assignments);
+})->with([false, true])->with([false, true]);
