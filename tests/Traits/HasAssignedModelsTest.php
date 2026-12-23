@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Spatie\Permission\Support\Config;
+use Spatie\Permission\Tests\TestSupport\TestModels\Manager;
 use Spatie\Permission\Tests\TestSupport\TestModels\User;
 
 it('can sync models to a role', function () {
@@ -298,4 +299,29 @@ it('uses config default_model when resolving IDs', function () {
     $this->testUserRole->syncModels([$user1->getKey()]);
 
     expect($user1->fresh()->hasRole($this->testUserRole))->toBeTrue();
+});
+
+it('accepts model instances when the role guard has no provider', function () {
+    $role = Role::create(['name' => 'partner', 'guard_name' => 'jwt']);
+    $manager1 = Manager::create(['email' => 'manager1@test.com']);
+    $manager2 = Manager::create(['email' => 'manager2@test.com']);
+
+    $role->assignToModels($manager1);
+    expect($manager1->fresh()->hasRole($role))->toBeTrue();
+
+    $role->syncModels($manager2);
+    expect($manager1->fresh()->hasRole($role))->toBeFalse()
+        ->and($manager2->fresh()->hasRole($role))->toBeTrue();
+
+    $role->removeFromModels($manager2);
+    expect($manager2->fresh()->hasRole($role))->toBeFalse();
+});
+
+it('keeps existing assignments when syncing IDs without a resolvable model class', function () {
+    $role = Role::create(['name' => 'partner', 'guard_name' => 'jwt']);
+    $manager = Manager::create(['email' => 'manager@test.com']);
+    $manager->assignRole($role);
+
+    expect(fn () => $role->syncModels([$manager->getKey()]))->toThrow(TypeError::class);
+    expect($manager->fresh()->hasRole($role))->toBeTrue();
 });

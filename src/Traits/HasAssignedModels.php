@@ -63,13 +63,15 @@ trait HasAssignedModels
      */
     public function syncModels(array|Collection|Model|int|string $models, ?string $modelClass = null): static
     {
+        $groupedModels = $this->groupModelsByMorphClass($models, $modelClass);
+
         if ($this->exists) {
             $this->newPivotQueryForRole()->delete();
         }
 
         $teamPivot = $this->teamPivot();
 
-        foreach ($this->groupModelsByMorphClass($models, $modelClass) as $morphClass => $ids) {
+        foreach ($groupedModels as $morphClass => $ids) {
             $this->relationForModel($morphClass)->attach($ids, $teamPivot);
         }
 
@@ -110,12 +112,10 @@ trait HasAssignedModels
         array|Collection|Model|int|string $models,
         ?string $modelClass,
     ): array {
-        $defaultModelClass = $this->resolveDefaultModelClass($modelClass);
-
         return collect(Arr::flatten(Arr::wrap($models)))
             ->reject(fn ($value) => $value === null || $value === '')
-            ->reduce(function (array $grouped, $value) use ($defaultModelClass) {
-                $class = $value instanceof Model ? $value::class : $defaultModelClass;
+            ->reduce(function (array $grouped, $value) use ($modelClass) {
+                $class = $value instanceof Model ? $value::class : $this->resolveDefaultModelClass($modelClass);
                 $id = $value instanceof Model ? $value->getKey() : $value;
 
                 if (! in_array($id, $grouped[$class] ?? [], strict: true)) {
