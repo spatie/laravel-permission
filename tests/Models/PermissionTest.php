@@ -1,7 +1,10 @@
 <?php
 
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Contracts\Permission;
 use Spatie\Permission\Exceptions\PermissionAlreadyExists;
+use Spatie\Permission\PermissionRegistrar;
+use Spatie\Permission\Support\Config;
 use Spatie\Permission\Tests\Models\TestPermissionEnum;
 use Spatie\Permission\Tests\TestSupport\TestModels\User;
 
@@ -94,4 +97,46 @@ it('does not treat string "0" as empty when giving permission', function () {
     $this->testUser->givePermissionTo('0');
 
     expect($this->testUser->hasPermissionTo('0'))->toBeTrue();
+});
+
+it('only returns users assigned in the current team', function () {
+    $this->setUpTeams();
+
+    $teamOneUser = User::create(['email' => 'permission-team-one@test.com']);
+    $teamTwoUser = User::create(['email' => 'permission-team-two@test.com']);
+
+    setPermissionsTeamId(1);
+    $teamOneUser->givePermissionTo($this->testUserPermission);
+
+    setPermissionsTeamId(2);
+    $teamTwoUser->givePermissionTo($this->testUserPermission);
+    $teamOneUser->givePermissionTo($this->testUserPermission);
+
+    setPermissionsTeamId(1);
+    expect($this->testUserPermission->users->modelKeys())->toBe([$teamOneUser->getKey()])
+        ->and($this->testUserPermission->users()->count())->toBe(1);
+
+    setPermissionsTeamId(2);
+    expect($this->testUserPermission->fresh()->users->modelKeys())
+        ->toEqualCanonicalizing([$teamOneUser->getKey(), $teamTwoUser->getKey()]);
+});
+
+it('detaches users from all teams when deleting a permission', function () {
+    $this->setUpTeams();
+
+    $teamOneUser = User::create(['email' => 'permission-delete-team-one@test.com']);
+    $teamTwoUser = User::create(['email' => 'permission-delete-team-two@test.com']);
+
+    setPermissionsTeamId(1);
+    $teamOneUser->givePermissionTo($this->testUserPermission);
+
+    setPermissionsTeamId(2);
+    $teamTwoUser->givePermissionTo($this->testUserPermission);
+
+    setPermissionsTeamId(1);
+    $this->testUserPermission->delete();
+
+    expect(DB::table(Config::modelHasPermissionsTable())
+        ->where(app(PermissionRegistrar::class)->pivotPermission, $this->testUserPermission->getKey())
+        ->count())->toBe(0);
 });

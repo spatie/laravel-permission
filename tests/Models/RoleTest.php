@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Contracts\Role;
 use Spatie\Permission\Exceptions\GuardDoesNotMatch;
 use Spatie\Permission\Exceptions\PermissionDoesNotExist;
@@ -7,6 +8,7 @@ use Spatie\Permission\Exceptions\RoleAlreadyExists;
 use Spatie\Permission\Exceptions\RoleDoesNotExist;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
+use Spatie\Permission\Support\Config;
 use Spatie\Permission\Tests\Models\TestRoleEnum;
 use Spatie\Permission\Tests\TestSupport\TestModels\Admin;
 use Spatie\Permission\Tests\TestSupport\TestModels\RuntimeRole;
@@ -262,4 +264,46 @@ it('does not treat string "0" as empty when assigning role', function () {
     $this->testUser->assignRole('0');
 
     expect($this->testUser->hasRole('0'))->toBeTrue();
+});
+
+it('only returns users assigned in the current team', function () {
+    $this->setUpTeams();
+
+    $teamOneUser = User::create(['email' => 'role-team-one@test.com']);
+    $teamTwoUser = User::create(['email' => 'role-team-two@test.com']);
+
+    setPermissionsTeamId(1);
+    $teamOneUser->assignRole($this->testUserRole);
+
+    setPermissionsTeamId(2);
+    $teamTwoUser->assignRole($this->testUserRole);
+    $teamOneUser->assignRole($this->testUserRole);
+
+    setPermissionsTeamId(1);
+    expect($this->testUserRole->users->modelKeys())->toBe([$teamOneUser->getKey()])
+        ->and($this->testUserRole->users()->count())->toBe(1);
+
+    setPermissionsTeamId(2);
+    expect($this->testUserRole->fresh()->users->modelKeys())
+        ->toEqualCanonicalizing([$teamOneUser->getKey(), $teamTwoUser->getKey()]);
+});
+
+it('detaches users from all teams when deleting a role', function () {
+    $this->setUpTeams();
+
+    $teamOneUser = User::create(['email' => 'role-delete-team-one@test.com']);
+    $teamTwoUser = User::create(['email' => 'role-delete-team-two@test.com']);
+
+    setPermissionsTeamId(1);
+    $teamOneUser->assignRole($this->testUserRole);
+
+    setPermissionsTeamId(2);
+    $teamTwoUser->assignRole($this->testUserRole);
+
+    setPermissionsTeamId(1);
+    $this->testUserRole->delete();
+
+    expect(DB::table(Config::modelHasRolesTable())
+        ->where(app(PermissionRegistrar::class)->pivotRole, $this->testUserRole->getKey())
+        ->count())->toBe(0);
 });

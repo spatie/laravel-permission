@@ -84,13 +84,22 @@ class Permission extends Model implements PermissionContract
      */
     public function users(): BelongsToMany
     {
-        return $this->morphedByMany(
+        $relation = $this->morphedByMany(
             getModelForGuard($this->attributes['guard_name'] ?? config('auth.defaults.guard')),
             'model',
             Config::modelHasPermissionsTable(),
             app(PermissionRegistrar::class)->pivotPermission,
             Config::morphKey()
         );
+
+        // Config::teamsEnabled() reads the registrar flag, which the
+        // deleting callback temporarily disables so that deleting a
+        // permission still detaches its users from every team.
+        if (! Config::teamsEnabled()) {
+            return $relation;
+        }
+
+        return $relation->wherePivot(Config::teamForeignKey(), getPermissionsTeamId());
     }
 
     /**
