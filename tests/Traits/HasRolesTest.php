@@ -3,6 +3,7 @@
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\MorphPivot;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Spatie\Permission\Contracts\Permission;
@@ -14,6 +15,7 @@ use Spatie\Permission\Exceptions\RoleDoesNotExist;
 use Spatie\Permission\PermissionRegistrar;
 use Spatie\Permission\Tests\TestSupport\TestModels\Admin;
 use Spatie\Permission\Tests\TestSupport\TestModels\SoftDeletingUser;
+use Spatie\Permission\Tests\TestSupport\TestModels\TestRoleIdEnum;
 use Spatie\Permission\Tests\TestSupport\TestModels\TestRolePermissionsEnum;
 use Spatie\Permission\Tests\TestSupport\TestModels\User;
 use Spatie\Permission\Tests\TestSupport\TestModels\UserWithoutHasRoles;
@@ -101,6 +103,30 @@ it('can assign and remove a role using enums', function () {
     $this->testUser->removeRole($enum1);
 
     expect($this->testUser->hasRole($enum1))->toBeFalse();
+});
+
+it('can check a role using int backed enums', function () {
+    $enum1 = TestRoleIdEnum::TestRole;
+    $enum2 = TestRoleIdEnum::TestRole2;
+
+    $this->testUser->assignRole($enum1);
+
+    expect($this->testUser->hasRole($enum1))->toBeTrue();
+    expect($this->testUser->hasRole($enum1, 'web'))->toBeTrue();
+    expect($this->testUser->hasRole($enum1, 'admin'))->toBeFalse();
+    expect($this->testUser->hasRole($enum2))->toBeFalse();
+    expect($this->testUser->hasAnyRole($enum2, $enum1))->toBeTrue();
+    expect($this->testUser->hasAllRoles($enum1))->toBeTrue();
+    expect($this->testUser->hasAllRoles([$enum1, 'testRole']))->toBeTrue();
+    expect($this->testUser->hasAllRoles([$enum1, $enum2]))->toBeFalse();
+    expect($this->testUser->hasAllRoles([$enum1], 'admin'))->toBeFalse();
+    expect($this->testUser->hasExactRoles($enum1))->toBeTrue();
+    expect($this->testUser->hasExactRoles([$enum1]))->toBeTrue();
+
+    $this->testUser->assignRole($enum2);
+
+    expect($this->testUser->hasAllRoles([$enum1, $enum2]))->toBeTrue();
+    expect($this->testUser->hasExactRoles([$enum2, $enum1]))->toBeTrue();
 });
 
 it('can scope a role using enums', function () {
@@ -1014,6 +1040,23 @@ it('fires detach event when syncing roles', function () {
     });
 });
 
+it('keeps the existing roles when syncing roles fails', function () {
+    app('config')->set('permission.events_enabled', true);
+
+    $this->testUser->assignRole('testRole', 'testRole2');
+    app(Role::class)->create(['name' => 'testRole3']);
+
+    Event::listen(RoleAttachedEvent::class, function () {
+        throw new RuntimeException('sync failed');
+    });
+
+    expect(fn () => $this->testUser->syncRoles('testRole3'))
+        ->toThrow(RuntimeException::class, 'sync failed');
+
+    expect($this->testUser->fresh()->getRoleNames()->sort()->values())
+        ->toEqual(collect(['testRole', 'testRole2']));
+});
+
 it('can query the disabled teams relation without migrating team columns', function (bool $customModels) {
     if ($customModels) {
         $this->setUpCustomModels();
@@ -1051,3 +1094,22 @@ it('can eagerly load disabled teams without migrating team columns', function (b
     expect(User::whereDoesntHave('teams')->get()->modelKeys())
         ->toEqualCanonicalizing([$this->testUser->getKey(), $otherUser->getKey()]);
 })->with(['default models' => false, 'custom UUID models' => true]);
+
+it('restores the teams flag when deleting assignments fails', function (string $modelType) {
+    $this->setUpTeams();
+    $this->testUserRole->givePermissionTo($this->testUserPermission);
+    $this->testUser->assignRole($this->testUserRole);
+
+    $model = match ($modelType) {
+        'user' => $this->testUser,
+        'role' => $this->testUserRole,
+        'permission' => $this->testUserPermission,
+    };
+    $table = config('permission.table_names.'.($modelType === 'user' ? 'model_has_roles' : 'role_has_permissions'));
+
+    DB::unprepared("CREATE TRIGGER reject_assignment_delete BEFORE DELETE ON {$table} BEGIN SELECT RAISE(ABORT, 'delete rejected'); END");
+
+    expect(fn () => $model->delete())->toThrow(QueryException::class);
+
+    expect(app(PermissionRegistrar::class)->teams)->toBeTrue();
+})->with(['user', 'role', 'permission']);
