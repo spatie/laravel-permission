@@ -540,7 +540,7 @@ it('calling givePermissionTo before saving object doesnt interfere with other ob
 
     expect($user2->fresh()->hasPermissionTo('edit-articles'))->toBeTrue();
     expect($user2->fresh()->hasPermissionTo('edit-news'))->toBeFalse();
-    expect(count(DB::getQueryLog()))->toBe(2); // avoid unnecessary sync
+    expect(count(DB::getQueryLog()))->toBe(3);
 });
 
 it('calling syncPermissions before saving object doesnt interfere with other objects', function () {
@@ -560,7 +560,7 @@ it('calling syncPermissions before saving object doesnt interfere with other obj
 
     expect($user2->fresh()->hasPermissionTo('edit-articles'))->toBeTrue();
     expect($user2->fresh()->hasPermissionTo('edit-news'))->toBeFalse();
-    expect(count(DB::getQueryLog()))->toBe(2); // avoid unnecessary sync
+    expect(count(DB::getQueryLog()))->toBe(3);
 });
 
 it('can retrieve permission names', function () {

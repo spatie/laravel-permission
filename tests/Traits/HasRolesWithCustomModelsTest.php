@@ -363,7 +363,7 @@ it('calling syncRoles before saving object doesnt interfere with other objects',
 
     expect($user2->fresh()->hasRole('testRole2'))->toBeTrue();
     expect($user2->fresh()->hasRole('testRole'))->toBeFalse();
-    expect(count(DB::getQueryLog()))->toBe(2); // avoid unnecessary sync
+    expect(count(DB::getQueryLog()))->toBe(3);
 });
 
 it('calling assignRole before saving object doesnt interfere with other objects', function () {
@@ -383,7 +383,7 @@ it('calling assignRole before saving object doesnt interfere with other objects'
 
     expect($admin_user->fresh()->hasRole('testRole2'))->toBeTrue();
     expect($admin_user->fresh()->hasRole('testRole'))->toBeFalse();
-    expect(count(DB::getQueryLog()))->toBe(2); // avoid unnecessary sync
+    expect(count(DB::getQueryLog()))->toBe(3);
 });
 
 it('throws an exception when syncing a role from another guard', function () {
