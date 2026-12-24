@@ -801,7 +801,7 @@ it('can be given a permission on user when lazy loading is restricted', function
     expect($testUser->hasPermissionTo('edit-articles'))->toBeTrue();
 });
 
-it('does not return duplicate permissions from getAllPermissions', function () {
+it('returns unique permissions from overlapping roles', function () {
     $this->testUser->givePermissionTo('edit-articles');
     $this->testUserRole->givePermissionTo('edit-articles');
     $this->testUser->assignRole('testRole');
