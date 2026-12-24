@@ -7,6 +7,7 @@ use Spatie\Permission\PermissionRegistrar;
 use Spatie\Permission\Support\Config;
 use Spatie\Permission\Tests\TestSupport\TestModels\Admin;
 use Spatie\Permission\Tests\TestSupport\TestModels\Manager;
+use Spatie\Permission\Tests\TestSupport\TestModels\SoftDeletingUser;
 use Spatie\Permission\Tests\TestSupport\TestModels\User;
 
 it('can sync models to a role', function () {
@@ -386,3 +387,18 @@ it('rolls back all assignment changes when a later model group fails to sync', f
 
     expect($connection->table(Config::modelHasRolesTable())->get())->toEqual($assignments);
 })->with([false, true])->with([false, true]);
+
+it('does not throw when re-assigning a soft-deleted model that already has the role', function () {
+    $user = SoftDeletingUser::create(['email' => 'soft@test.com']);
+    $newUser = SoftDeletingUser::create(['email' => 'new-soft@test.com']);
+
+    $this->testUserRole->assignToModels([$user]);
+    $user->delete();
+
+    $this->testUserRole->assignToModels([$user->getKey(), $newUser->getKey()], SoftDeletingUser::class);
+
+    expect($newUser->fresh()->hasRole($this->testUserRole))->toBeTrue()
+        ->and(DB::table(Config::modelHasRolesTable())
+            ->where(app(PermissionRegistrar::class)->pivotRole, $this->testUserRole->getKey())
+            ->count())->toBe(2);
+});
