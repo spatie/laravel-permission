@@ -319,8 +319,19 @@ trait HasRoles
      */
     public function syncRoles(...$roles): static
     {
-        if ($this->getModel()->exists) {
-            $this->collectRoles($roles);
+        if (! $this->getModel()->exists) {
+            return $this->assignRole($roles);
+        }
+
+        // Validate before detaching anything, so an unknown or wrong-guard
+        // role leaves the current assignments untouched.
+        $this->collectRoles($roles);
+
+        // Detach and re-attach atomically (as syncModels does): if attaching
+        // or an event listener fails, the previous roles are restored
+        // instead of leaving the model with none. Events still fire in the
+        // same order as before, now inside the transaction.
+        return $this->roles()->getRelated()->getConnection()->transaction(function () use ($roles) {
             if (Config::eventsEnabled()) {
                 $currentRoles = $this->roles()->get();
                 if ($currentRoles->isNotEmpty()) {
@@ -330,9 +341,9 @@ trait HasRoles
                 $this->detachRoles();
                 $this->setRelation('roles', collect());
             }
-        }
 
-        return $this->assignRole($roles);
+            return $this->assignRole($roles);
+        });
     }
 
     /**

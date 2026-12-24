@@ -1014,6 +1014,23 @@ it('fires detach event when syncing roles', function () {
     });
 });
 
+it('keeps the existing roles when syncing roles fails', function () {
+    app('config')->set('permission.events_enabled', true);
+
+    $this->testUser->assignRole('testRole', 'testRole2');
+    app(Role::class)->create(['name' => 'testRole3']);
+
+    Event::listen(RoleAttachedEvent::class, function () {
+        throw new RuntimeException('sync failed');
+    });
+
+    expect(fn () => $this->testUser->syncRoles('testRole3'))
+        ->toThrow(RuntimeException::class, 'sync failed');
+
+    expect($this->testUser->fresh()->getRoleNames()->sort()->values())
+        ->toEqual(collect(['testRole', 'testRole2']));
+});
+
 it('can query the disabled teams relation without migrating team columns', function (bool $customModels) {
     if ($customModels) {
         $this->setUpCustomModels();

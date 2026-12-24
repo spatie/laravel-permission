@@ -473,9 +473,19 @@ trait HasPermissions
      */
     public function syncPermissions(...$permissions): static
     {
-        if ($this->getModel()->exists) {
-            $this->collectPermissions($permissions);
+        if (! $this->getModel()->exists) {
+            return $this->givePermissionTo($permissions);
+        }
 
+        // Validate before detaching anything, so an unknown or wrong-guard
+        // permission leaves the current assignments untouched.
+        $this->collectPermissions($permissions);
+
+        // Detach and re-attach atomically (as syncModels does): if attaching
+        // or an event listener fails, the previous permissions are restored
+        // instead of leaving the model with none. Events still fire in the
+        // same order as before, now inside the transaction.
+        return $this->permissions()->getRelated()->getConnection()->transaction(function () use ($permissions) {
             if (Config::eventsEnabled()) {
                 $currentPermissions = $this->permissions()->get();
 
@@ -486,9 +496,9 @@ trait HasPermissions
                 $this->detachPermissions();
                 $this->setRelation('permissions', collect());
             }
-        }
 
-        return $this->givePermissionTo($permissions);
+            return $this->givePermissionTo($permissions);
+        });
     }
 
     /**

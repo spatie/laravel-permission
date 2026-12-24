@@ -780,6 +780,22 @@ it('fires detach event when syncing permissions', function () {
     });
 });
 
+it('keeps the existing permissions when syncing permissions fails', function () {
+    app('config')->set('permission.events_enabled', true);
+
+    $this->testUser->givePermissionTo('edit-articles', 'edit-news');
+
+    Event::listen(PermissionAttachedEvent::class, function () {
+        throw new RuntimeException('sync failed');
+    });
+
+    expect(fn () => $this->testUser->syncPermissions('edit-articles'))
+        ->toThrow(RuntimeException::class, 'sync failed');
+
+    expect($this->testUser->fresh()->getPermissionNames()->sort()->values())
+        ->toEqual(collect(['edit-articles', 'edit-news']));
+});
+
 it('can be given a permission on role when lazy loading is restricted', function () {
     expect(Model::preventsLazyLoading())->toBeTrue();
 
