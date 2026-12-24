@@ -425,6 +425,11 @@ trait HasPermissions
             [app(PermissionRegistrar::class)->teamsKey => getPermissionsTeamId()] : [];
 
         if ($model->exists) {
+            if ($teamPivot) {
+                // explicit reload in case team has been changed since last load
+                $this->load('permissions');
+            }
+
             $currentPermissions = $this->permissions->map(fn ($permission) => $permission->getKey())->toArray();
 
             $this->permissions()->attach(array_diff($permissions, $currentPermissions), $teamPivot);
