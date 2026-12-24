@@ -229,3 +229,25 @@ it('the middleware can handle enum based roles with handle method', function () 
     expect($this->runMiddleware($this->roleMiddleware, [TestModels\TestRolePermissionsEnum::Writer, TestModels\TestRolePermissionsEnum::Editor]))
         ->toEqual(200);
 });
+
+it('does not let a web role pass api role middleware for the same user model', function () {
+    // setUpPassport() makes the api guard a Passport guard, which needs
+    // OAuth keys just to resolve. This test is about the guard name, so
+    // use the session driver with the same users provider instead: the
+    // web and api guards then share the same User model/provider.
+    config()->set('auth.guards.api', ['driver' => 'session', 'provider' => 'users']);
+    Auth::forgetGuards();
+
+    Auth::guard('web')->setUser($this->testUser);
+    Auth::guard('api')->setUser($this->testUser);
+
+    $this->testUser->assignRole('testRole'); // web guard role only
+
+    expect($this->runMiddleware($this->roleMiddleware, 'testRole', 'web'))->toEqual(200);
+    expect($this->runMiddleware($this->roleMiddleware, 'testRole', 'api'))->toEqual(403);
+
+    $apiRole = app(Role::class)->create(['name' => 'testRole', 'guard_name' => 'api']);
+    $this->testUser->assignRole($apiRole);
+
+    expect($this->runMiddleware($this->roleMiddleware, 'testRole', 'api'))->toEqual(200);
+});

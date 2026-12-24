@@ -9,6 +9,8 @@ use Laravel\Passport\Passport;
 use Spatie\Permission\Contracts\Permission;
 use Spatie\Permission\Exceptions\UnauthorizedException;
 use Spatie\Permission\Middleware\PermissionMiddleware;
+use Spatie\Permission\Middleware\RoleMiddleware;
+use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 use Spatie\Permission\Tests\TestSupport\TestModels;
 use Spatie\Permission\Tests\TestSupport\TestModels\UserWithoutHasRoles;
 
@@ -268,4 +270,53 @@ it('the middleware can handle enum based permissions with handle method', functi
 
     expect($this->runMiddleware($this->permissionMiddleware, [TestModels\TestRolePermissionsEnum::ViewArticles, TestModels\TestRolePermissionsEnum::EditArticles]))
         ->toEqual(200);
+});
+
+it('does not let a web permission pass api permission middleware for the same user model', function () {
+    // setUpPassport() makes the api guard a Passport guard, which needs
+    // OAuth keys just to resolve. This test is about the guard name, so
+    // use the session driver with the same users provider instead: the
+    // web and api guards then share the same User model/provider.
+    config()->set('auth.guards.api', ['driver' => 'session', 'provider' => 'users']);
+    Auth::forgetGuards();
+
+    Auth::guard('web')->setUser($this->testUser);
+    Auth::guard('api')->setUser($this->testUser);
+
+    $this->testUser->givePermissionTo('edit-articles'); // web guard permission only
+
+    expect($this->runMiddleware($this->permissionMiddleware, 'edit-articles', 'web'))->toEqual(200);
+    expect($this->runMiddleware($this->permissionMiddleware, 'edit-articles', 'api'))->toEqual(403);
+
+    $apiPermission = app(Permission::class)->create(['name' => 'edit-articles', 'guard_name' => 'api']);
+    $this->testUser->givePermissionTo($apiPermission);
+
+    expect($this->runMiddleware($this->permissionMiddleware, 'edit-articles', 'api'))->toEqual(200);
+});
+
+it('keeps shared web permissions working through api authentication', function () {
+    $user = new class extends TestModels\User
+    {
+        protected $table = 'users';
+
+        protected string $guard_name = 'web';
+
+        protected function getDefaultGuardName(): string
+        {
+            return $this->guard_name;
+        }
+    };
+    $user->email = 'shared-guards@test.com';
+    $user->save();
+    $user->assignRole('testRole');
+    $user->givePermissionTo('edit-articles');
+
+    config()->set('auth.guards.api', ['driver' => 'session', 'provider' => 'users']);
+    Auth::forgetGuards();
+    Auth::guard('api')->setUser($user);
+
+    expect($this->runMiddleware(new PermissionMiddleware, 'edit-articles', 'api'))->toBe(200);
+    expect($this->runMiddleware(new RoleMiddleware, 'testRole', 'api'))->toBe(200);
+    expect($this->runMiddleware(new RoleOrPermissionMiddleware, 'testRole', 'api'))->toBe(200);
+    expect($this->runMiddleware(new RoleOrPermissionMiddleware, 'edit-articles', 'api'))->toBe(200);
 });

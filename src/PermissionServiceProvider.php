@@ -64,7 +64,17 @@ class PermissionServiceProvider extends PackageServiceProvider
 
     public static function bladeMethodWrapper(string $method, mixed $role, ?string $guard = null): bool
     {
-        return auth($guard)->check() && auth($guard)->user()->{$method}($role);
+        $guard = $guard ?: null;
+
+        if (! auth($guard)->check()) {
+            return false;
+        }
+
+        $user = auth($guard)->user();
+        $permissionGuard = Guard::getPermissionGuard($user, $guard);
+        $method = $method === 'hasAnyRole' ? 'hasRole' : $method;
+
+        return $user->{$method}($role, $permissionGuard);
     }
 
     protected function registerBladeExtensions(BladeCompiler $bladeCompiler): void

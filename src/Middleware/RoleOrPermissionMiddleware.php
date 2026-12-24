@@ -29,13 +29,14 @@ class RoleOrPermissionMiddleware
             throw UnauthorizedException::notLoggedIn();
         }
 
-        if (! method_exists($user, 'hasAnyRole') || ! method_exists($user, 'hasAnyPermission')) {
+        if (! method_exists($user, 'hasRole') || ! method_exists($user, 'hasAnyPermission')) {
             throw UnauthorizedException::missingTraitHasRoles($user);
         }
 
         $rolesOrPermissions = explode('|', self::parseRoleOrPermissionToString($roleOrPermission));
+        $permissionGuard = Guard::getPermissionGuard($user, $guard);
 
-        if (! $user->canAny($rolesOrPermissions) && ! $user->hasAnyRole($rolesOrPermissions)) {
+        if (! $user->canAny($rolesOrPermissions, $permissionGuard ?: []) && ! $user->hasRole($rolesOrPermissions, $permissionGuard)) {
             throw UnauthorizedException::forRolesOrPermissions($rolesOrPermissions);
         }
 

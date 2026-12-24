@@ -309,3 +309,39 @@ it('evaluates the hasallroles directive as false when the logged in user doesnt 
 
     expect(renderView('guardHasAllRolesArray', compact('guard')))->toEqual('does not have all of the given roles');
 });
+
+it('does not let a web role or permission pass blade directives for the api guard of the same user model', function () {
+    // The web and api guards share the same User model/provider here.
+    $user = ($this->getMember)(); // web guard 'member' role only
+    $user->givePermissionTo('edit-articles'); // web guard permission only
+
+    auth('web')->setUser($user);
+    auth('api')->setUser($user);
+
+    expect(renderView('guardRole', ['role' => 'member', 'guard' => 'web']))->toEqual('has role for guard');
+    expect(renderView('guardRole', ['role' => 'member', 'guard' => 'api']))->toEqual('does not have role for guard');
+
+    expect(renderView('guardHasRole', ['role' => 'member', 'guard' => 'web']))->toEqual('has role');
+    expect(renderView('guardHasRole', ['role' => 'member', 'guard' => 'api']))->toEqual('does not have role');
+
+    expect(renderView('guardHasAnyRole', ['roles' => ['member'], 'guard' => 'web']))->toEqual('does have some of the roles');
+    expect(renderView('guardHasAnyRole', ['roles' => ['member'], 'guard' => 'api']))->toEqual('does not have any of the given roles');
+
+    expect(renderView('guardHasAllRoles', ['roles' => ['member'], 'guard' => 'web']))->toEqual('does have all of the given roles');
+    expect(renderView('guardHasAllRoles', ['roles' => ['member'], 'guard' => 'api']))->toEqual('does not have all of the given roles');
+
+    expect(renderView('haspermission', ['permission' => 'edit-articles', 'elsepermission' => 'na', 'guard' => 'web']))->toEqual('has permission');
+    expect(renderView('haspermission', ['permission' => 'edit-articles', 'elsepermission' => 'na', 'guard' => 'api']))->toEqual('does not have permission');
+});
+
+it('keeps shared web permissions working in api blade directives', function () {
+    $user = ($this->getMember)();
+    $user->guard_name = 'web';
+    $user->givePermissionTo('edit-articles');
+    auth('api')->setUser($user);
+
+    expect(renderView('guardRole', ['role' => 'member', 'guard' => 'api']))->toBe('has role for guard');
+    expect(renderView('guardHasAnyRole', ['roles' => ['member'], 'guard' => 'api']))->toBe('does have some of the roles');
+    expect(renderView('guardHasAllRoles', ['roles' => ['member'], 'guard' => 'api']))->toBe('does have all of the given roles');
+    expect(renderView('haspermission', ['permission' => 'edit-articles', 'elsepermission' => 'na', 'guard' => 'api']))->toBe('has permission');
+});

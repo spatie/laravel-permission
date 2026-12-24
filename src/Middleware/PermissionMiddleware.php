@@ -34,8 +34,9 @@ class PermissionMiddleware
         }
 
         $permissions = explode('|', self::parsePermissionsToString($permission));
+        $permissionGuard = Guard::getPermissionGuard($user, $guard);
 
-        if (! $user->canAny($permissions)) {
+        if (! $user->canAny($permissions, $permissionGuard ?: [])) {
             throw UnauthorizedException::forPermissions($permissions);
         }
 
