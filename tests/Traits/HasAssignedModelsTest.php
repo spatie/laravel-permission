@@ -402,3 +402,25 @@ it('does not throw when re-assigning a soft-deleted model that already has the r
             ->where(app(PermissionRegistrar::class)->pivotRole, $this->testUserRole->getKey())
             ->count())->toBe(2);
 });
+
+// Regression test shared by @vitaliihura on PR #3019, covering teams too.
+it('does not re-assign soft deleted models already assigned', function (bool $teams) {
+    if ($teams) {
+        $this->setUpTeams();
+    }
+
+    $trashedUser = SoftDeletingUser::create(['email' => 'trashed@test.com']);
+    $newUser = SoftDeletingUser::create(['email' => 'new@test.com']);
+
+    $this->testUserRole->assignToModels($trashedUser);
+    $trashedUser->delete();
+
+    $this->testUserRole->assignToModels([$trashedUser, $newUser]);
+
+    $assignedIds = DB::table(Config::modelHasRolesTable())
+        ->where(app(PermissionRegistrar::class)->pivotRole, $this->testUserRole->getKey())
+        ->pluck(Config::morphKey())
+        ->all();
+
+    expect($assignedIds)->toEqualCanonicalizing([$trashedUser->getKey(), $newUser->getKey()]);
+})->with(['without teams' => false, 'with teams' => true]);
