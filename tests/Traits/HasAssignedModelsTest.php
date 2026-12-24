@@ -388,23 +388,7 @@ it('rolls back all assignment changes when a later model group fails to sync', f
     expect($connection->table(Config::modelHasRolesTable())->get())->toEqual($assignments);
 })->with([false, true])->with([false, true]);
 
-it('does not throw when re-assigning a soft-deleted model that already has the role', function () {
-    $user = SoftDeletingUser::create(['email' => 'soft@test.com']);
-    $newUser = SoftDeletingUser::create(['email' => 'new-soft@test.com']);
-
-    $this->testUserRole->assignToModels([$user]);
-    $user->delete();
-
-    $this->testUserRole->assignToModels([$user->getKey(), $newUser->getKey()], SoftDeletingUser::class);
-
-    expect($newUser->fresh()->hasRole($this->testUserRole))->toBeTrue()
-        ->and(DB::table(Config::modelHasRolesTable())
-            ->where(app(PermissionRegistrar::class)->pivotRole, $this->testUserRole->getKey())
-            ->count())->toBe(2);
-});
-
-// Regression test shared by @vitaliihura on PR #3019, covering teams too.
-it('does not re-assign soft deleted models already assigned', function (bool $teams) {
+it('does not re-assign soft deleted models already assigned', function (bool $teams, bool $useIds) {
     if ($teams) {
         $this->setUpTeams();
     }
@@ -415,7 +399,10 @@ it('does not re-assign soft deleted models already assigned', function (bool $te
     $this->testUserRole->assignToModels($trashedUser);
     $trashedUser->delete();
 
-    $this->testUserRole->assignToModels([$trashedUser, $newUser]);
+    $this->testUserRole->assignToModels(
+        $useIds ? [$trashedUser->getKey(), $newUser->getKey()] : [$trashedUser, $newUser],
+        SoftDeletingUser::class,
+    );
 
     $assignedIds = DB::table(Config::modelHasRolesTable())
         ->where(app(PermissionRegistrar::class)->pivotRole, $this->testUserRole->getKey())
@@ -423,4 +410,4 @@ it('does not re-assign soft deleted models already assigned', function (bool $te
         ->all();
 
     expect($assignedIds)->toEqualCanonicalizing([$trashedUser->getKey(), $newUser->getKey()]);
-})->with(['without teams' => false, 'with teams' => true]);
+})->with(['without teams' => false, 'with teams' => true])->with(['models' => false, 'ids' => true]);

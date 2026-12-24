@@ -28,12 +28,7 @@ trait HasAssignedModels
 
         foreach ($this->groupModelsByMorphClass($models, $modelClass) as $morphClass => $ids) {
             $relation = $this->relationForModel($morphClass);
-            // Read existing ids from the pivot table directly, so assignments
-            // of soft-deleted models are seen too (the relation query hides them).
-            $existingIds = $this->newPivotQueryForRole()
-                ->where('model_type', (new $morphClass)->getMorphClass())
-                ->pluck(Config::morphKey())
-                ->all();
+            $existingIds = $relation->newPivotQuery()->pluck(Config::morphKey())->all();
 
             $relation->attach(array_diff($ids, $existingIds), $teamPivot);
         }
