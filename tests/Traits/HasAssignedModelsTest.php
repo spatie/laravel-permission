@@ -386,3 +386,12 @@ it('rolls back all assignment changes when a later model group fails to sync', f
 
     expect($connection->table(Config::modelHasRolesTable())->get())->toEqual($assignments);
 })->with([false, true])->with([false, true]);
+
+it('does nothing when syncing models to an unsaved role', function () {
+    $user1 = User::create(['email' => 'user1@test.com']);
+    $unsavedRole = new Role(['name' => 'unsaved-role']);
+
+    $unsavedRole->syncModels([$user1]);
+
+    expect(DB::table(Config::modelHasRolesTable())->count())->toBe(0);
+});

@@ -63,6 +63,10 @@ trait HasAssignedModels
      */
     public function syncModels(array|Collection|Model|int|string $models, ?string $modelClass = null): static
     {
+        if (! $this->exists) {
+            return $this;
+        }
+
         $groupedModels = $this->groupModelsByMorphClass($models, $modelClass);
 
         $this->getConnection()->transaction(function () use ($groupedModels) {
