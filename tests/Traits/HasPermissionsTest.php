@@ -800,3 +800,14 @@ it('can be given a permission on user when lazy loading is restricted', function
 
     expect($testUser->hasPermissionTo('edit-articles'))->toBeTrue();
 });
+
+it('does not return duplicate permissions from getAllPermissions', function () {
+    $this->testUser->givePermissionTo('edit-articles');
+    $this->testUserRole->givePermissionTo('edit-articles');
+    $this->testUser->assignRole('testRole');
+    $this->testUser->assignRole('testRole2');
+    app(Role::class)->findByName('testRole2')->givePermissionTo('edit-articles');
+
+    expect($this->testUser->getAllPermissions()->pluck('name')->all())->toEqual(['edit-articles']);
+    expect($this->testUser->getPermissionsViaRoles()->pluck('name')->all())->toEqual(['edit-articles']);
+});

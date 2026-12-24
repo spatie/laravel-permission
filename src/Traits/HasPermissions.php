@@ -338,6 +338,7 @@ trait HasPermissions
 
         return $this->loadMissing('roles', 'roles.permissions')
             ->roles->flatMap(fn ($role) => $role->permissions)
+            ->unique(fn ($permission) => $permission->getKey().'|'.$permission->guard_name)
             ->sort()->values();
     }
 
@@ -353,7 +354,9 @@ trait HasPermissions
             $permissions = $permissions->merge($this->getPermissionsViaRoles());
         }
 
-        return $permissions->sort()->values();
+        return $permissions
+            ->unique(fn ($permission) => $permission->getKey().'|'.$permission->guard_name)
+            ->sort()->values();
     }
 
     /**
