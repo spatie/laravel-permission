@@ -145,7 +145,11 @@ trait HasAssignedModels
                 $class = $value instanceof Model ? $value::class : $this->resolveDefaultModelClass($modelClass);
                 $id = $value instanceof Model ? $value->getKey() : $value;
 
-                if (! in_array($id, $grouped[$class] ?? [], strict: true)) {
+                // IDs from requests often arrive as strings while model keys are
+                // ints; 1 and "1" are the same model and must not attach twice.
+                $seen = array_map(fn ($seenId) => (string) $seenId, $grouped[$class] ?? []);
+
+                if (! in_array((string) $id, $seen, strict: true)) {
                     $grouped[$class][] = $id;
                 }
 
