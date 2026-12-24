@@ -399,9 +399,16 @@ class PermissionRegistrar
 
     public function setPermissionClass(string $permissionClass): static
     {
+        $changed = $this->permissionClass !== $permissionClass;
+
         $this->permissionClass = $permissionClass;
         config()->set('permission.models.permission', $permissionClass);
         app()->bind(Permission::class, $permissionClass);
+
+        if ($changed) {
+            // Already-loaded permissions are instances of the previous class.
+            $this->clearPermissionsCollection();
+        }
 
         return $this;
     }
@@ -413,9 +420,17 @@ class PermissionRegistrar
 
     public function setRoleClass(string $roleClass): static
     {
+        $changed = $this->roleClass !== $roleClass;
+
         $this->roleClass = $roleClass;
         config()->set('permission.models.role', $roleClass);
         app()->bind(Role::class, $roleClass);
+
+        if ($changed) {
+            // Already-loaded permissions carry role relations hydrated as
+            // instances of the previous class.
+            $this->clearPermissionsCollection();
+        }
 
         return $this;
     }

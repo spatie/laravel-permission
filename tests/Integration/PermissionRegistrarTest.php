@@ -189,6 +189,39 @@ it('can change role class', function () {
     expect(get_class(app(RoleContract::class)))->toBe(TestRole::class);
 });
 
+it('clears the loaded permissions collection when the permission class changes', function () {
+    $registrar = app(PermissionRegistrar::class);
+    $loaded = new ReflectionProperty($registrar, 'permissions');
+
+    expect($registrar->getPermissions()->first())->toBeInstanceOf(SpatiePermission::class)
+        ->and($loaded->getValue($registrar))->not->toBeNull();
+
+    // Re-setting the same class keeps the loaded collection.
+    $registrar->setPermissionClass(SpatiePermission::class);
+    expect($loaded->getValue($registrar))->not->toBeNull();
+
+    $registrar->setPermissionClass(TestPermission::class);
+    expect($loaded->getValue($registrar))->toBeNull();
+
+    // The next load hydrates instances of the new class.
+    expect($registrar->getPermissions()->first())->toBeInstanceOf(TestPermission::class);
+});
+
+it('clears the loaded permissions collection when the role class changes', function () {
+    $registrar = app(PermissionRegistrar::class);
+    $loaded = new ReflectionProperty($registrar, 'permissions');
+
+    $registrar->getPermissions();
+    expect($loaded->getValue($registrar))->not->toBeNull();
+
+    // Re-setting the same class keeps the loaded collection.
+    $registrar->setRoleClass(SpatieRole::class);
+    expect($loaded->getValue($registrar))->not->toBeNull();
+
+    $registrar->setRoleClass(TestRole::class);
+    expect($loaded->getValue($registrar))->toBeNull();
+});
+
 it('can change team id', function () {
     $team_id = '00000000-0000-0000-0000-000000000000';
 
