@@ -323,8 +323,13 @@ trait HasRoles
      */
     public function syncRoles(...$roles): static
     {
-        if ($this->getModel()->exists) {
-            $this->collectRoles($roles);
+        if (! $this->getModel()->exists) {
+            return $this->assignRole($roles);
+        }
+
+        $this->collectRoles($roles);
+
+        return $this->roles()->getRelated()->getConnection()->transaction(function () use ($roles) {
             if (Config::eventsEnabled()) {
                 $currentRoles = $this->roles()->get();
                 if ($currentRoles->isNotEmpty()) {
@@ -334,9 +339,9 @@ trait HasRoles
                 $this->detachRoles();
                 $this->setRelation('roles', collect());
             }
-        }
 
-        return $this->assignRole($roles);
+            return $this->assignRole($roles);
+        });
     }
 
     /**

@@ -483,9 +483,13 @@ trait HasPermissions
      */
     public function syncPermissions(...$permissions): static
     {
-        if ($this->getModel()->exists) {
-            $this->collectPermissions($permissions);
+        if (! $this->getModel()->exists) {
+            return $this->givePermissionTo($permissions);
+        }
 
+        $this->collectPermissions($permissions);
+
+        return $this->permissions()->getRelated()->getConnection()->transaction(function () use ($permissions) {
             if (Config::eventsEnabled()) {
                 $currentPermissions = $this->permissions()->get();
 
@@ -496,9 +500,9 @@ trait HasPermissions
                 $this->detachPermissions();
                 $this->setRelation('permissions', collect());
             }
-        }
 
-        return $this->givePermissionTo($permissions);
+            return $this->givePermissionTo($permissions);
+        });
     }
 
     /**
