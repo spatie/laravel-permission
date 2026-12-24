@@ -400,18 +400,13 @@ trait HasRoles
     /**
      * Determine if the model has any of the given role(s).
      *
-     * Pass a guard as a named argument to only match roles for that guard,
-     * e.g. hasAnyRole('writer', guard: 'api'). Without it, roles from any
-     * guard match, as before.
+     * Alias to hasRole() but without Guard controls
      *
-     * @param  string|int|array|Role|Collection|BackedEnum  ...$roles
+     * @param  string|int|array|Role|Collection|BackedEnum  $roles
      */
     public function hasAnyRole(...$roles): bool
     {
-        $guard = $roles['guard'] ?? null;
-        unset($roles['guard']);
-
-        return $this->hasRole($roles, $guard ?: null);
+        return $this->hasRole($roles);
     }
 
     /**

@@ -34,8 +34,9 @@ class RoleOrPermissionMiddleware
         }
 
         $rolesOrPermissions = explode('|', self::parseRoleOrPermissionToString($roleOrPermission));
+        $permissionGuard = Guard::getNames($user)->contains($guard) ? $guard : null;
 
-        if (! $user->canAny($rolesOrPermissions, $guard ?: []) && ! $user->hasAnyRole($rolesOrPermissions, guard: $guard ?: null)) {
+        if (! $user->canAny($rolesOrPermissions, $permissionGuard ?: []) && ! $user->hasRole($rolesOrPermissions, $permissionGuard)) {
             throw UnauthorizedException::forRolesOrPermissions($rolesOrPermissions);
         }
 

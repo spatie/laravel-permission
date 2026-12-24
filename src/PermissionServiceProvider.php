@@ -71,14 +71,10 @@ class PermissionServiceProvider extends PackageServiceProvider
         }
 
         $user = auth($guard)->user();
+        $permissionGuard = Guard::getNames($user)->contains($guard) ? $guard : null;
+        $method = $method === 'hasAnyRole' ? 'hasRole' : $method;
 
-        // hasAnyRole() is variadic, so its guard is a named argument; the
-        // other wrapped methods take the guard as their second argument.
-        $arguments = $method === 'hasAnyRole'
-            ? [$role, 'guard' => $guard]
-            : [$role, $guard];
-
-        return $user->{$method}(...$arguments);
+        return $user->{$method}($role, $permissionGuard);
     }
 
     protected function registerBladeExtensions(BladeCompiler $bladeCompiler): void

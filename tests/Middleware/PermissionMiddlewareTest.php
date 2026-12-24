@@ -9,6 +9,8 @@ use Laravel\Passport\Passport;
 use Spatie\Permission\Contracts\Permission;
 use Spatie\Permission\Exceptions\UnauthorizedException;
 use Spatie\Permission\Middleware\PermissionMiddleware;
+use Spatie\Permission\Middleware\RoleMiddleware;
+use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 use Spatie\Permission\Tests\TestSupport\TestModels;
 use Spatie\Permission\Tests\TestSupport\TestModels\UserWithoutHasRoles;
 
@@ -290,4 +292,31 @@ it('does not let a web permission pass api permission middleware for the same us
     $this->testUser->givePermissionTo($apiPermission);
 
     expect($this->runMiddleware($this->permissionMiddleware, 'edit-articles', 'api'))->toEqual(200);
+});
+
+it('keeps shared web permissions working through api authentication', function () {
+    $user = new class extends TestModels\User
+    {
+        protected $table = 'users';
+
+        protected string $guard_name = 'web';
+
+        protected function getDefaultGuardName(): string
+        {
+            return $this->guard_name;
+        }
+    };
+    $user->email = 'shared-guards@test.com';
+    $user->save();
+    $user->assignRole('testRole');
+    $user->givePermissionTo('edit-articles');
+
+    config()->set('auth.guards.api', ['driver' => 'session', 'provider' => 'users']);
+    Auth::forgetGuards();
+    Auth::guard('api')->setUser($user);
+
+    expect($this->runMiddleware(new PermissionMiddleware, 'edit-articles', 'api'))->toBe(200);
+    expect($this->runMiddleware(new RoleMiddleware, 'testRole', 'api'))->toBe(200);
+    expect($this->runMiddleware(new RoleOrPermissionMiddleware, 'testRole', 'api'))->toBe(200);
+    expect($this->runMiddleware(new RoleOrPermissionMiddleware, 'edit-articles', 'api'))->toBe(200);
 });

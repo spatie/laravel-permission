@@ -333,3 +333,15 @@ it('does not let a web role or permission pass blade directives for the api guar
     expect(renderView('haspermission', ['permission' => 'edit-articles', 'elsepermission' => 'na', 'guard' => 'web']))->toEqual('has permission');
     expect(renderView('haspermission', ['permission' => 'edit-articles', 'elsepermission' => 'na', 'guard' => 'api']))->toEqual('does not have permission');
 });
+
+it('keeps shared web permissions working in api blade directives', function () {
+    $user = ($this->getMember)();
+    $user->guard_name = 'web';
+    $user->givePermissionTo('edit-articles');
+    auth('api')->setUser($user);
+
+    expect(renderView('guardRole', ['role' => 'member', 'guard' => 'api']))->toBe('has role for guard');
+    expect(renderView('guardHasAnyRole', ['roles' => ['member'], 'guard' => 'api']))->toBe('does have some of the roles');
+    expect(renderView('guardHasAllRoles', ['roles' => ['member'], 'guard' => 'api']))->toBe('does have all of the given roles');
+    expect(renderView('haspermission', ['permission' => 'edit-articles', 'elsepermission' => 'na', 'guard' => 'api']))->toBe('has permission');
+});
