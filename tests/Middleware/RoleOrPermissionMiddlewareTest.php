@@ -179,7 +179,13 @@ it('the middleware can be created with static using method', function () {
 });
 
 it('does not let a web role or permission pass api middleware for the same user model', function () {
-    // The web and api guards share the same User model/provider here.
+    // setUpPassport() makes the api guard a Passport guard, which needs
+    // OAuth keys just to resolve. This test is about the guard name, so
+    // use the session driver with the same users provider instead: the
+    // web and api guards then share the same User model/provider.
+    config()->set('auth.guards.api', ['driver' => 'session', 'provider' => 'users']);
+    Auth::forgetGuards();
+
     Auth::guard('web')->setUser($this->testUser);
     Auth::guard('api')->setUser($this->testUser);
 
