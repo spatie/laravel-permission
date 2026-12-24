@@ -432,15 +432,7 @@ trait HasRoles
             return $this->hasRole($roles, $guard);
         }
 
-        $roles = collect()->make($roles);
-
-        // IDs and int-backed enums are matched by key, like hasRole() does,
-        // not by name.
-        if ($roles->contains(fn ($role) => is_int(enum_value($role)) || PermissionRegistrar::isUid(enum_value($role)))) {
-            return $roles->every(fn ($role) => $this->hasRole($role, $guard));
-        }
-
-        $roles = $roles->map(fn ($role) => $role instanceof Role ? $role->name : enum_value($role));
+        $roles = collect()->make($roles)->map(fn ($role) => $role instanceof Role ? $role->name : enum_value($role));
 
         $roleNames = $guard
             ? $this->roles->where('guard_name', $guard)->pluck('name')
@@ -472,7 +464,8 @@ trait HasRoles
             $roles = [$roles->name];
         }
 
-        $roles = collect()->make($roles)->map(fn ($role) => $role instanceof Role ? $role->name : enum_value($role));
+        $roles = collect()->make($roles)->map(fn ($role) => $role instanceof Role ? $role->name : $role
+        );
 
         $assignedRoles = $guard ? $this->roles->where('guard_name', $guard) : $this->roles;
 
