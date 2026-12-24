@@ -28,7 +28,7 @@ trait HasAssignedModels
 
         foreach ($this->groupModelsByMorphClass($models, $modelClass) as $morphClass => $ids) {
             $relation = $this->relationForModel($morphClass);
-            $existingIds = $relation->pluck(Config::morphKey())->all();
+            $existingIds = $relation->newPivotQuery()->pluck(Config::morphKey())->all();
 
             $relation->attach(array_diff($ids, $existingIds), $teamPivot);
         }

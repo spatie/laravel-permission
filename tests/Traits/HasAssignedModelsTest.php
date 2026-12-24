@@ -8,6 +8,7 @@ use Spatie\Permission\PermissionRegistrar;
 use Spatie\Permission\Support\Config;
 use Spatie\Permission\Tests\TestSupport\TestModels\Admin;
 use Spatie\Permission\Tests\TestSupport\TestModels\Manager;
+use Spatie\Permission\Tests\TestSupport\TestModels\SoftDeletingUser;
 use Spatie\Permission\Tests\TestSupport\TestModels\User;
 
 it('can sync models to a role', function () {
@@ -387,6 +388,30 @@ it('rolls back all assignment changes when a later model group fails to sync', f
 
     expect($connection->table(Config::modelHasRolesTable())->get())->toEqual($assignments);
 })->with([false, true])->with([false, true]);
+
+it('does not re-assign soft deleted models already assigned', function (bool $teams, bool $useIds) {
+    if ($teams) {
+        $this->setUpTeams();
+    }
+
+    $trashedUser = SoftDeletingUser::create(['email' => 'trashed@test.com']);
+    $newUser = SoftDeletingUser::create(['email' => 'new@test.com']);
+
+    $this->testUserRole->assignToModels($trashedUser);
+    $trashedUser->delete();
+
+    $this->testUserRole->assignToModels(
+        $useIds ? [$trashedUser->getKey(), $newUser->getKey()] : [$trashedUser, $newUser],
+        SoftDeletingUser::class,
+    );
+
+    $assignedIds = DB::table(Config::modelHasRolesTable())
+        ->where(app(PermissionRegistrar::class)->pivotRole, $this->testUserRole->getKey())
+        ->pluck(Config::morphKey())
+        ->all();
+
+    expect($assignedIds)->toEqualCanonicalizing([$trashedUser->getKey(), $newUser->getKey()]);
+})->with(['without teams' => false, 'with teams' => true])->with(['models' => false, 'ids' => true]);
 
 it('does not duplicate models when the same id is given as int and string', function () {
     $user1 = User::create(['email' => 'user1@test.com']);
