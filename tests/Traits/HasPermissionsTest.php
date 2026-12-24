@@ -381,6 +381,49 @@ it('can give and revoke permissions models collection', function () {
     expect($this->testUserRole->permissions()->count())->toEqual(0);
 });
 
+it('revoking a permission name in an array only revokes the default guard', function () {
+    $apiPermission = app(Permission::class)::create(['name' => 'edit-articles', 'guard_name' => 'api']);
+
+    $this->testUser->givePermissionTo([$this->testUserPermission, $apiPermission]);
+
+    $this->testUser->revokePermissionTo(['edit-articles']);
+
+    expect($this->testUser->fresh()->permissions->pluck('guard_name')->all())->toBe(['api']);
+});
+
+it('revoking a permission model in an array revokes that exact guard', function () {
+    $apiPermission = app(Permission::class)::create(['name' => 'edit-articles', 'guard_name' => 'api']);
+
+    $this->testUser->givePermissionTo([$this->testUserPermission, $apiPermission]);
+
+    $this->testUser->revokePermissionTo([$apiPermission]);
+
+    expect($this->testUser->fresh()->permissions->pluck('guard_name')->all())->toBe(['web']);
+});
+
+it('throws when revoking an array containing a missing permission', function () {
+    $this->testUser->givePermissionTo(['edit-articles', 'edit-news']);
+
+    expect(fn () => $this->testUser->revokePermissionTo(['edit-articles', 'does-not-exist']))
+        ->toThrow(PermissionDoesNotExist::class);
+
+    // Nothing is revoked when resolution fails.
+    expect($this->testUser->fresh()->getPermissionNames()->sort()->values()->all())
+        ->toBe(['edit-articles', 'edit-news']);
+});
+
+it('throws when revoking an array containing an id from another guard', function () {
+    $apiPermission = app(Permission::class)::create(['name' => 'api-only', 'guard_name' => 'api']);
+
+    $this->testUser->givePermissionTo($apiPermission);
+
+    // Ids in an array resolve on the default guard, like the scalar path.
+    expect(fn () => $this->testUser->revokePermissionTo([$apiPermission->getKey()]))
+        ->toThrow(PermissionDoesNotExist::class);
+
+    expect($this->testUser->fresh()->hasDirectPermission($apiPermission))->toBeTrue();
+});
+
 it('can determine that the user does not have a permission', function () {
     expect($this->testUser->hasPermissionTo('edit-articles'))->toBeFalse();
 });

@@ -541,20 +541,22 @@ trait HasPermissions
         }
 
         if (is_array($permissions)) {
-            $permissions = array_map(fn ($permission) => $permission instanceof Permission ? $permission->getKey() : enum_value($permission), $permissions);
-
-            [$ids, $names] = collect($permissions)
-                ->partition(fn ($permission) => is_int($permission) || PermissionRegistrar::isUid($permission));
+            // Resolve every entry exactly like the scalar path above: names and
+            // ids are looked up on the default guard only, and a missing entry
+            // throws instead of being silently skipped. Permission instances
+            // are preserved as given, rather than being reduced to their key
+            // and re-resolved, so an instance from another guard stays that
+            // exact permission.
+            $resolved = array_map(
+                fn ($permission) => $permission instanceof Permission
+                    ? $permission
+                    : $this->getStoredPermission($permission),
+                $permissions
+            );
 
             $permissionClass = $this->getPermissionClass();
 
-            return $permissionClass::query()
-                ->where(fn (Builder $query) => $query
-                    ->whereIn('name', $names->all())
-                    ->orWhereIn((new $permissionClass)->getKeyName(), $ids->all())
-                )
-                ->whereIn('guard_name', $this->getGuardNames())
-                ->get();
+            return (new $permissionClass)->newCollection($resolved);
         }
 
         return $permissions;
