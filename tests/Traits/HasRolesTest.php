@@ -1107,6 +1107,26 @@ it('can eagerly load disabled teams without migrating team columns', function (b
         ->toEqualCanonicalizing([$this->testUser->getKey(), $otherUser->getKey()]);
 })->with(['default models' => false, 'custom UUID models' => true]);
 
+it('can check all and exact roles by id', function () {
+    $this->testUser->assignRole($this->testUserRole);
+    $this->testUser->assignRole('testRole2');
+    $ids = $this->testUser->roles->pluck('id')->all();
+
+    expect($this->testUser->hasAllRoles($ids))->toBeTrue();
+    expect($this->testUser->hasExactRoles($ids))->toBeTrue();
+    expect($this->testUser->hasAllRoles($ids, 'web'))->toBeTrue();
+    expect($this->testUser->hasExactRoles($ids, 'admin'))->toBeFalse();
+    expect($this->testUser->hasAllRoles([...$ids, 999999]))->toBeFalse();
+
+    $numericRole = app(Role::class)->create(['name' => '123456']);
+    $this->testUser->assignRole($numericRole);
+
+    expect($this->testUser->hasAllRoles(['123456']))->toBeTrue();
+    expect($this->testUser->hasAllRoles([123456]))->toBeFalse();
+    expect($this->testUser->hasExactRoles($ids))->toBeFalse();
+    expect($this->testUser->hasExactRoles([...$ids, '123456']))->toBeTrue();
+});
+
 it('restores the teams flag when deleting assignments fails', function (string $modelType) {
     $this->setUpTeams();
     $this->testUserRole->givePermissionTo($this->testUserPermission);
