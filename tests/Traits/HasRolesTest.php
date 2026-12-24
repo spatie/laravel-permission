@@ -450,7 +450,7 @@ it('calling syncRoles before saving object doesnt interfere with other objects',
 
     expect($user2->fresh()->hasRole('testRole2'))->toBeTrue();
     expect($user2->fresh()->hasRole('testRole'))->toBeFalse();
-    expect(count(DB::getQueryLog()))->toBe(2); // avoid unnecessary sync
+    expect(count(DB::getQueryLog()))->toBe(3);
 });
 
 it('calling assignRole before saving object doesnt interfere with other objects', function () {
@@ -470,7 +470,19 @@ it('calling assignRole before saving object doesnt interfere with other objects'
 
     expect($admin_user->fresh()->hasRole('testRole2'))->toBeTrue();
     expect($admin_user->fresh()->hasRole('testRole'))->toBeFalse();
-    expect(count(DB::getQueryLog()))->toBe(2); // avoid unnecessary sync
+    expect(count(DB::getQueryLog()))->toBe(3);
+});
+
+it('can assign the same role twice before saving the model', function () {
+    $user = new User(['email' => 'test@user.com']);
+    $user->assignRole('testRole');
+    $user->assignRole('testRole');
+    $user->save();
+
+    expect($user->fresh()->hasRole('testRole'))->toBeTrue()
+        ->and(DB::table('model_has_roles')
+            ->where(config('permission.column_names.model_morph_key'), $user->id)
+            ->count())->toBe(1);
 });
 
 it('throws an exception when syncing a role from another guard', function () {

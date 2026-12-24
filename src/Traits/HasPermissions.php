@@ -442,13 +442,14 @@ trait HasPermissions
         } else {
             $class = $model::class;
             $saved = false;
+            $relation = $model->permissions();
 
             $class::saved(
-                function ($object) use ($permissions, $model, $teamPivot, &$saved) {
+                function ($object) use ($permissions, $model, $teamPivot, $relation, &$saved) {
                     if ($saved || $model->getKey() != $object->getKey()) {
                         return;
                     }
-                    $model->permissions()->attach($permissions, $teamPivot);
+                    $relation->syncWithPivotValues($permissions, $teamPivot, false);
                     $model->unsetRelation('permissions');
                     $saved = true;
                 }

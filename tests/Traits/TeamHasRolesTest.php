@@ -376,7 +376,7 @@ it('calling syncRoles before saving object doesnt interfere with other objects',
 
     expect($user2->fresh()->hasRole('testRole2'))->toBeTrue();
     expect($user2->fresh()->hasRole('testRole'))->toBeFalse();
-    expect(count(DB::getQueryLog()))->toBe(2); // avoid unnecessary sync
+    expect(count(DB::getQueryLog()))->toBe(3);
 });
 
 it('calling assignRole before saving object doesnt interfere with other objects', function () {
@@ -396,7 +396,7 @@ it('calling assignRole before saving object doesnt interfere with other objects'
 
     expect($admin_user->fresh()->hasRole('testRole2'))->toBeTrue();
     expect($admin_user->fresh()->hasRole('testRole'))->toBeFalse();
-    expect(count(DB::getQueryLog()))->toBe(2); // avoid unnecessary sync
+    expect(count(DB::getQueryLog()))->toBe(3);
 });
 
 it('throws an exception when syncing a role from another guard', function () {
@@ -1123,3 +1123,25 @@ it('can scope users on different teams', function () {
     expect($scopedUsers2Team2->count())->toEqual(0);
     expect($scopedUsers3Team2->count())->toEqual(1);
 });
+
+it('deduplicates deferred assignments within their original team', function (bool $roles) {
+    $user = new User(['email' => 'deferred-teams@test.com']);
+    $assign = $roles ? 'assignRole' : 'givePermissionTo';
+    $assignment = $roles ? $this->testUserRole : $this->testUserPermission;
+
+    foreach ([1, 2, 1] as $teamId) {
+        setPermissionsTeamId($teamId);
+        $user->$assign($assignment);
+    }
+
+    setPermissionsTeamId(3);
+    $user->save();
+    $user->save();
+
+    $table = config('permission.table_names.'.($roles ? 'model_has_roles' : 'model_has_permissions'));
+    $teamIds = DB::table($table)
+        ->where(config('permission.column_names.model_morph_key'), $user->getKey())
+        ->pluck(config('permission.column_names.team_foreign_key'))->all();
+
+    expect($teamIds)->toEqualCanonicalizing([1, 2]);
+})->with(['roles' => true, 'permissions' => false]);

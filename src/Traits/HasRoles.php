@@ -262,13 +262,14 @@ trait HasRoles
         } else {
             $class = $model::class;
             $saved = false;
+            $relation = $model->roles();
 
             $class::saved(
-                function ($object) use ($roles, $model, $teamPivot, &$saved) {
+                function ($object) use ($roles, $model, $teamPivot, $relation, &$saved) {
                     if ($saved || $model->getKey() != $object->getKey()) {
                         return;
                     }
-                    $model->roles()->attach($roles, $teamPivot);
+                    $relation->syncWithPivotValues($roles, $teamPivot, false);
                     $model->unsetRelation('roles');
                     $saved = true;
                 }
