@@ -629,6 +629,18 @@ it('calling givePermissionTo before saving object doesnt interfere with other ob
     expect(count(DB::getQueryLog()))->toBe(2); // avoid unnecessary sync
 });
 
+it('can give the same permission twice before saving the model', function () {
+    $user = new User(['email' => 'test@user.com']);
+    $user->givePermissionTo('edit-articles');
+    $user->givePermissionTo('edit-articles');
+    $user->save();
+
+    expect($user->fresh()->hasPermissionTo('edit-articles'))->toBeTrue()
+        ->and(DB::table('model_has_permissions')
+            ->where(config('permission.column_names.model_morph_key'), $user->id)
+            ->count())->toBe(1);
+});
+
 it('calling syncPermissions before saving object doesnt interfere with other objects', function () {
     $user = new User(['email' => 'test@user.com']);
     $user->syncPermissions('edit-news');

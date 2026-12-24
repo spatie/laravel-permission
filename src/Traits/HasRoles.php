@@ -26,6 +26,9 @@ trait HasRoles
 
     private ?string $roleClass = null;
 
+    /** @var array<string, array<int, int|string>> */
+    private array $attachedUnsavedRoleIds = [];
+
     public static function bootHasRoles(): void
     {
         static::deleting(function ($model) {
@@ -264,7 +267,15 @@ trait HasRoles
                     if ($saved || $model->getKey() != $object->getKey()) {
                         return;
                     }
-                    $model->roles()->attach($roles, $teamPivot);
+                    $teamKey = serialize($teamPivot);
+                    $alreadyAttached = $model->attachedUnsavedRoleIds[$teamKey] ?? [];
+                    $rolesToAttach = array_diff($roles, $alreadyAttached);
+
+                    if ($rolesToAttach !== []) {
+                        $model->roles()->attach($rolesToAttach, $teamPivot);
+                        $model->attachedUnsavedRoleIds[$teamKey] = array_merge($alreadyAttached, $rolesToAttach);
+                    }
+
                     $model->unsetRelation('roles');
                     $saved = true;
                 }

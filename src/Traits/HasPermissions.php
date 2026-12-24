@@ -27,6 +27,9 @@ trait HasPermissions
 {
     private ?string $permissionClass = null;
 
+    /** @var array<string, array<int, int|string>> */
+    private array $attachedUnsavedPermissionIds = [];
+
     private ?string $wildcardClass = null;
 
     public static function bootHasPermissions(): void
@@ -438,7 +441,15 @@ trait HasPermissions
                     if ($saved || $model->getKey() != $object->getKey()) {
                         return;
                     }
-                    $model->permissions()->attach($permissions, $teamPivot);
+                    $teamKey = serialize($teamPivot);
+                    $alreadyAttached = $model->attachedUnsavedPermissionIds[$teamKey] ?? [];
+                    $permissionsToAttach = array_diff($permissions, $alreadyAttached);
+
+                    if ($permissionsToAttach !== []) {
+                        $model->permissions()->attach($permissionsToAttach, $teamPivot);
+                        $model->attachedUnsavedPermissionIds[$teamKey] = array_merge($alreadyAttached, $permissionsToAttach);
+                    }
+
                     $model->unsetRelation('permissions');
                     $saved = true;
                 }

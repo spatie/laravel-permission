@@ -447,6 +447,18 @@ it('calling assignRole before saving object doesnt interfere with other objects'
     expect(count(DB::getQueryLog()))->toBe(2); // avoid unnecessary sync
 });
 
+it('can assign the same role twice before saving the model', function () {
+    $user = new User(['email' => 'test@user.com']);
+    $user->assignRole('testRole');
+    $user->assignRole('testRole');
+    $user->save();
+
+    expect($user->fresh()->hasRole('testRole'))->toBeTrue()
+        ->and(DB::table('model_has_roles')
+            ->where(config('permission.column_names.model_morph_key'), $user->id)
+            ->count())->toBe(1);
+});
+
 it('throws an exception when syncing a role from another guard', function () {
     expect(fn () => $this->testUser->syncRoles('testRole', 'testAdminRole'))->toThrow(RoleDoesNotExist::class);
 
