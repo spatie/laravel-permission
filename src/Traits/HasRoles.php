@@ -323,14 +323,8 @@ trait HasRoles
             return $this->assignRole($roles);
         }
 
-        // Validate before detaching anything, so an unknown or wrong-guard
-        // role leaves the current assignments untouched.
         $this->collectRoles($roles);
 
-        // Detach and re-attach atomically (as syncModels does): if attaching
-        // or an event listener fails, the previous roles are restored
-        // instead of leaving the model with none. Events still fire in the
-        // same order as before, now inside the transaction.
         return $this->roles()->getRelated()->getConnection()->transaction(function () use ($roles) {
             if (Config::eventsEnabled()) {
                 $currentRoles = $this->roles()->get();
