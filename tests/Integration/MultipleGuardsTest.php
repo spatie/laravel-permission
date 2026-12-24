@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Contracts\Permission;
@@ -87,4 +88,30 @@ it('can honour guardName function on model for overriding guard name property', 
 
     // Manager test user has the $guard_name property set to 'web'
     expect($user->checkPermissionTo('do_jwt', 'web'))->toBeFalse();
+});
+
+it('checks package permissions on the default guard with non-guard string arguments', function () {
+    app(Gate::class)->define('publish-post', function ($user, string $slug, string $locale = 'en') {
+        return $slug === 'hello-world' && $locale === 'en';
+    });
+
+    expect($this->testUser->can('publish-post', 'hello-world'))->toBeTrue();
+    expect($this->testUser->can('publish-post', ['hello-world', 'fr']))->toBeFalse();
+    expect($this->testUser->can('publish-post', 'some-other-post'))->toBeFalse();
+
+    $this->testUser->givePermissionTo('edit-articles');
+
+    expect($this->testUser->can('edit-articles', 'hello-world'))->toBeTrue();
+    expect($this->testUser->can('edit-articles', 'api'))->toBeFalse();
+});
+
+it('still treats a configured guard name as the guard argument', function () {
+    $this->testUser->givePermissionTo(app(Permission::class)::create([
+        'name' => 'do_that',
+        'guard_name' => 'api',
+    ]));
+
+    expect($this->testUser->can('do_that', 'api'))->toBeTrue();
+    expect($this->testUser->can('do_that', 'web'))->toBeFalse();
+    expect($this->testUser->can('do_that', 'not-a-guard'))->toBeFalse();
 });
