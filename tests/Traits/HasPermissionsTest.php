@@ -381,6 +381,45 @@ it('can give and revoke permissions models collection', function () {
     expect($this->testUserRole->permissions()->count())->toEqual(0);
 });
 
+it('revoking a permission name in an array only revokes the default guard', function () {
+    $apiPermission = app(Permission::class)::create(['name' => 'edit-articles', 'guard_name' => 'api']);
+
+    $this->testUser->givePermissionTo([$this->testUserPermission, $apiPermission]);
+
+    $this->testUser->revokePermissionTo(['edit-articles']);
+
+    expect($this->testUser->fresh()->permissions->pluck('guard_name')->all())->toBe(['api']);
+});
+
+it('revoking a permission model in an array revokes that exact guard', function () {
+    $apiPermission = app(Permission::class)::create(['name' => 'edit-articles', 'guard_name' => 'api']);
+
+    $this->testUser->givePermissionTo([$this->testUserPermission, $apiPermission]);
+
+    $this->testUser->revokePermissionTo([$apiPermission]);
+
+    expect($this->testUser->fresh()->permissions->pluck('guard_name')->all())->toBe(['web']);
+});
+
+it('ignores missing entries when revoking an array', function () {
+    $this->testUser->givePermissionTo(['edit-articles', 'edit-news']);
+
+    $this->testUser->revokePermissionTo(['edit-articles', 'does-not-exist', 999999]);
+
+    expect($this->testUser->fresh()->getPermissionNames()->sort()->values()->all())
+        ->toBe(['edit-news']);
+});
+
+it('ignores ids from another guard when revoking an array', function () {
+    $apiPermission = app(Permission::class)::create(['name' => 'api-only', 'guard_name' => 'api']);
+
+    $this->testUser->givePermissionTo($apiPermission);
+
+    $this->testUser->revokePermissionTo([$apiPermission->getKey()]);
+
+    expect($this->testUser->fresh()->hasDirectPermission($apiPermission))->toBeTrue();
+});
+
 it('can determine that the user does not have a permission', function () {
     expect($this->testUser->hasPermissionTo('edit-articles'))->toBeFalse();
 });

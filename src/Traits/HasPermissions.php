@@ -555,9 +555,10 @@ trait HasPermissions
         }
 
         if (is_array($permissions)) {
-            $permissions = array_map(fn ($permission) => $permission instanceof Permission ? $permission->getKey() : enum_value($permission), $permissions);
+            [$models, $permissions] = collect($permissions)
+                ->partition(fn ($permission) => $permission instanceof Permission);
 
-            [$ids, $names] = collect($permissions)
+            [$ids, $names] = $permissions->map(fn ($permission) => enum_value($permission))
                 ->partition(fn ($permission) => is_int($permission) || PermissionRegistrar::isUid($permission));
 
             $permissionClass = $this->getPermissionClass();
@@ -567,8 +568,8 @@ trait HasPermissions
                     ->whereIn('name', $names->all())
                     ->orWhereIn((new $permissionClass)->getKeyName(), $ids->all())
                 )
-                ->whereIn('guard_name', $this->getGuardNames())
-                ->get();
+                ->where('guard_name', $this->getDefaultGuardName())
+                ->get()->merge($models);
         }
 
         return $permissions;
