@@ -34,6 +34,7 @@ trait HasAssignedModels
         }
 
         $this->unsetRelation('users');
+        $this->invalidateWildcardPermissionIndex($models);
 
         return $this;
     }
@@ -51,6 +52,7 @@ trait HasAssignedModels
         }
 
         $this->unsetRelation('users');
+        $this->invalidateWildcardPermissionIndex($models);
 
         return $this;
     }
@@ -78,8 +80,31 @@ trait HasAssignedModels
         });
 
         $this->unsetRelation('users');
+        $this->invalidateWildcardPermissionIndex($models);
 
         return $this;
+    }
+
+    /**
+     * Forget cached wildcard permission indexes after assignments change.
+     *
+     * The affected models are not all known here (syncing also removes
+     * models that were not passed in, and raw ids have no instance), so
+     * every index is forgotten and rebuilt on the next permission check.
+     * Model instances that were passed in also drop their loaded roles
+     * relation, so it is reloaded instead of rebuilding from stale roles.
+     */
+    private function invalidateWildcardPermissionIndex(array|Collection|Model|int|string $models): void
+    {
+        $models = $models instanceof Collection ? $models->all() : Arr::wrap($models);
+
+        foreach (Arr::flatten($models) as $model) {
+            if ($model instanceof Model) {
+                $model->unsetRelation('roles');
+            }
+        }
+
+        app(PermissionRegistrar::class)->forgetWildcardPermissionIndex();
     }
 
     /**
