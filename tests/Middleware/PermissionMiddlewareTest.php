@@ -269,3 +269,19 @@ it('the middleware can handle enum based permissions with handle method', functi
     expect($this->runMiddleware($this->permissionMiddleware, [TestModels\TestRolePermissionsEnum::ViewArticles, TestModels\TestRolePermissionsEnum::EditArticles]))
         ->toEqual(200);
 });
+
+it('does not let a web permission pass api permission middleware for the same user model', function () {
+    // The web and api guards share the same User model/provider here.
+    Auth::guard('web')->setUser($this->testUser);
+    Auth::guard('api')->setUser($this->testUser);
+
+    $this->testUser->givePermissionTo('edit-articles'); // web guard permission only
+
+    expect($this->runMiddleware($this->permissionMiddleware, 'edit-articles', 'web'))->toEqual(200);
+    expect($this->runMiddleware($this->permissionMiddleware, 'edit-articles', 'api'))->toEqual(403);
+
+    $apiPermission = app(Permission::class)->create(['name' => 'edit-articles', 'guard_name' => 'api']);
+    $this->testUser->givePermissionTo($apiPermission);
+
+    expect($this->runMiddleware($this->permissionMiddleware, 'edit-articles', 'api'))->toEqual(200);
+});

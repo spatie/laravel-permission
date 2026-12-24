@@ -35,7 +35,9 @@ class PermissionMiddleware
 
         $permissions = explode('|', self::parsePermissionsToString($permission));
 
-        if (! $user->canAny($permissions)) {
+        // Passing the guard lets the Gate check the permission for that
+        // guard only, instead of the model's default guard.
+        if (! $user->canAny($permissions, $guard ?: [])) {
             throw UnauthorizedException::forPermissions($permissions);
         }
 

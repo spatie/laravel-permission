@@ -35,7 +35,7 @@ class RoleMiddleware
 
         $roles = explode('|', self::parseRolesToString($role));
 
-        if (! $user->hasAnyRole($roles)) {
+        if (! $user->hasAnyRole($roles, guard: $guard ?: null)) {
             throw UnauthorizedException::forRoles($roles);
         }
 

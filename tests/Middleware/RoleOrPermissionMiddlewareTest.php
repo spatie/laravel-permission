@@ -177,3 +177,15 @@ it('the middleware can be created with static using method', function () {
     expect(RoleOrPermissionMiddleware::using(['edit-articles', 'testAdminRole']))
         ->toEqual('Spatie\Permission\Middleware\RoleOrPermissionMiddleware:edit-articles|testAdminRole');
 });
+
+it('does not let a web role or permission pass api middleware for the same user model', function () {
+    // The web and api guards share the same User model/provider here.
+    Auth::guard('web')->setUser($this->testUser);
+    Auth::guard('api')->setUser($this->testUser);
+
+    $this->testUser->assignRole('testRole'); // web guard role only
+    $this->testUser->givePermissionTo('edit-articles'); // web guard permission only
+
+    expect($this->runMiddleware($this->roleOrPermissionMiddleware, 'testRole|edit-articles', 'web'))->toEqual(200);
+    expect($this->runMiddleware($this->roleOrPermissionMiddleware, 'testRole|edit-articles', 'api'))->toEqual(403);
+});

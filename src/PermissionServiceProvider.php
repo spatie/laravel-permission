@@ -64,7 +64,19 @@ class PermissionServiceProvider extends PackageServiceProvider
 
     public static function bladeMethodWrapper(string $method, mixed $role, ?string $guard = null): bool
     {
-        return auth($guard)->check() && auth($guard)->user()->{$method}($role);
+        $guard = $guard ?: null;
+
+        if (! auth($guard)->check()) {
+            return false;
+        }
+
+        $user = auth($guard)->user();
+
+        // hasAnyRole() is variadic, so its guard is a named argument; the
+        // other wrapped methods take the guard as their second argument.
+        return $method === 'hasAnyRole'
+            ? $user->{$method}($role, guard: $guard)
+            : $user->{$method}($role, $guard);
     }
 
     protected function registerBladeExtensions(BladeCompiler $bladeCompiler): void
