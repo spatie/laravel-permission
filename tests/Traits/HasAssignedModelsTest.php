@@ -2,6 +2,7 @@
 
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Spatie\Permission\Support\Config;
@@ -411,3 +412,79 @@ it('does not re-assign soft deleted models already assigned', function (bool $te
 
     expect($assignedIds)->toEqualCanonicalizing([$trashedUser->getKey(), $newUser->getKey()]);
 })->with(['without teams' => false, 'with teams' => true])->with(['models' => false, 'ids' => true]);
+
+it('does not duplicate models when the same id is given as int and string', function () {
+    $user1 = User::create(['email' => 'user1@test.com']);
+
+    $this->testUserRole->assignToModels([$user1->getKey(), (string) $user1->getKey()]);
+    $this->testUserRole->syncModels([(string) $user1->getKey(), $user1->getKey()]);
+
+    $count = DB::table(Config::modelHasRolesTable())
+        ->where(app(PermissionRegistrar::class)->pivotRole, $this->testUserRole->getKey())
+        ->count();
+
+    expect($count)->toBe(1);
+});
+
+it('clears the wildcard permission index when assigning models to a role', function () {
+    config()->set('permission.enable_wildcard_permission', true);
+
+    $this->testUserRole->givePermissionTo(Permission::create(['name' => 'posts.*']));
+    $user = User::create(['email' => 'wildcard-assign@test.com']);
+
+    // Populate the wildcard index before the assignment changes.
+    expect($user->hasPermissionTo('posts.create'))->toBeFalse();
+
+    $this->testUserRole->assignToModels($user);
+
+    expect($user->hasPermissionTo('posts.create'))->toBeTrue()
+        ->and($user->fresh()->hasPermissionTo('posts.create'))->toBeTrue();
+});
+
+it('clears the wildcard permission index when assigning models to a role by id', function () {
+    config()->set('permission.enable_wildcard_permission', true);
+
+    $this->testUserRole->givePermissionTo(Permission::create(['name' => 'posts.*']));
+    $user = User::create(['email' => 'wildcard-assign-id@test.com']);
+
+    expect($user->hasPermissionTo('posts.create'))->toBeFalse();
+
+    $this->testUserRole->assignToModels($user->getKey());
+
+    expect($user->fresh()->hasPermissionTo('posts.create'))->toBeTrue();
+});
+
+it('clears the wildcard permission index when removing models from a role', function () {
+    config()->set('permission.enable_wildcard_permission', true);
+
+    $this->testUserRole->givePermissionTo(Permission::create(['name' => 'posts.*']));
+    $user = User::create(['email' => 'wildcard-remove@test.com']);
+    $user->assignRole($this->testUserRole);
+
+    // Populate the wildcard index before the assignment changes.
+    expect($user->hasPermissionTo('posts.create'))->toBeTrue();
+
+    $this->testUserRole->removeFromModels($user);
+
+    expect($user->hasPermissionTo('posts.create'))->toBeFalse()
+        ->and($user->fresh()->hasPermissionTo('posts.create'))->toBeFalse();
+});
+
+it('clears the wildcard permission index when syncing models to a role', function () {
+    config()->set('permission.enable_wildcard_permission', true);
+
+    $this->testUserRole->givePermissionTo(Permission::create(['name' => 'posts.*']));
+    $user1 = User::create(['email' => 'wildcard-sync1@test.com']);
+    $user2 = User::create(['email' => 'wildcard-sync2@test.com']);
+    $user1->assignRole($this->testUserRole);
+
+    // Populate both wildcard indexes before the assignment changes.
+    expect($user1->hasPermissionTo('posts.create'))->toBeTrue()
+        ->and($user2->hasPermissionTo('posts.create'))->toBeFalse();
+
+    $this->testUserRole->syncModels([$user2]);
+
+    expect($user1->fresh()->hasPermissionTo('posts.create'))->toBeFalse()
+        ->and($user2->hasPermissionTo('posts.create'))->toBeTrue()
+        ->and($user2->fresh()->hasPermissionTo('posts.create'))->toBeTrue();
+});

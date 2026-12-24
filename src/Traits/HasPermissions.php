@@ -38,13 +38,17 @@ trait HasPermissions
 
             $teams = app(PermissionRegistrar::class)->teams;
             app(PermissionRegistrar::class)->teams = false;
-            if (! $model instanceof Permission) {
-                $model->permissions()->detach();
+
+            try {
+                if (! $model instanceof Permission) {
+                    $model->permissions()->detach();
+                }
+                if ($model instanceof Role) {
+                    $model->users()->detach();
+                }
+            } finally {
+                app(PermissionRegistrar::class)->teams = $teams;
             }
-            if ($model instanceof Role) {
-                $model->users()->detach();
-            }
-            app(PermissionRegistrar::class)->teams = $teams;
         });
     }
 
@@ -338,6 +342,7 @@ trait HasPermissions
 
         return $this->loadMissing('roles', 'roles.permissions')
             ->roles->flatMap(fn ($role) => $role->permissions)
+            ->unique(fn ($permission) => $permission->getKey())
             ->sort()->values();
     }
 
@@ -425,6 +430,11 @@ trait HasPermissions
             [app(PermissionRegistrar::class)->teamsKey => getPermissionsTeamId()] : [];
 
         if ($model->exists) {
+            if ($teamPivot) {
+                // explicit reload in case team has been changed since last load
+                $this->load('permissions');
+            }
+
             $currentPermissions = $this->permissions->map(fn ($permission) => $permission->getKey())->toArray();
 
             $this->permissions()->attach(array_diff($permissions, $currentPermissions), $teamPivot);
@@ -473,9 +483,13 @@ trait HasPermissions
      */
     public function syncPermissions(...$permissions): static
     {
-        if ($this->getModel()->exists) {
-            $this->collectPermissions($permissions);
+        if (! $this->getModel()->exists) {
+            return $this->givePermissionTo($permissions);
+        }
 
+        $this->collectPermissions($permissions);
+
+        return $this->permissions()->getRelated()->getConnection()->transaction(function () use ($permissions) {
             if (Config::eventsEnabled()) {
                 $currentPermissions = $this->permissions()->get();
 
@@ -486,9 +500,9 @@ trait HasPermissions
                 $this->detachPermissions();
                 $this->setRelation('permissions', collect());
             }
-        }
 
-        return $this->givePermissionTo($permissions);
+            return $this->givePermissionTo($permissions);
+        });
     }
 
     /**

@@ -26,11 +26,14 @@ return new class extends Migration
         throw_if(empty($columnNames['team_foreign_key'] ?? null), 'Error: team_foreign_key on config/permission.php not loaded. Run [php artisan config:clear] and try again.');
 
         if (! Schema::hasColumn($tableNames['roles'], $columnNames['team_foreign_key'])) {
-            Schema::table($tableNames['roles'], function (Blueprint $table) use ($columnNames) {
+            Schema::table($tableNames['roles'], function (Blueprint $table) use ($tableNames, $columnNames) {
                 $table->unsignedBigInteger($columnNames['team_foreign_key'])->nullable()->after('id');
                 $table->index($columnNames['team_foreign_key'], 'roles_team_foreign_key_index');
 
-                $table->dropUnique('roles_name_guard_name_unique');
+                // a table renamed after it was created keeps its original index name
+                $table->dropUnique(Schema::hasIndex($tableNames['roles'], 'roles_name_guard_name_unique')
+                    ? 'roles_name_guard_name_unique'
+                    : ['name', 'guard_name']);
                 $table->unique([$columnNames['team_foreign_key'], 'name', 'guard_name']);
             });
         }

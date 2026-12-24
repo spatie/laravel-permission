@@ -780,6 +780,22 @@ it('fires detach event when syncing permissions', function () {
     });
 });
 
+it('keeps the existing permissions when syncing permissions fails', function () {
+    app('config')->set('permission.events_enabled', true);
+
+    $this->testUser->givePermissionTo('edit-articles', 'edit-news');
+
+    Event::listen(PermissionAttachedEvent::class, function () {
+        throw new RuntimeException('sync failed');
+    });
+
+    expect(fn () => $this->testUser->syncPermissions('edit-articles'))
+        ->toThrow(RuntimeException::class, 'sync failed');
+
+    expect($this->testUser->fresh()->getPermissionNames()->sort()->values())
+        ->toEqual(collect(['edit-articles', 'edit-news']));
+});
+
 it('can be given a permission on role when lazy loading is restricted', function () {
     expect(Model::preventsLazyLoading())->toBeTrue();
 
@@ -799,4 +815,15 @@ it('can be given a permission on user when lazy loading is restricted', function
     $testUser->givePermissionTo('edit-articles');
 
     expect($testUser->hasPermissionTo('edit-articles'))->toBeTrue();
+});
+
+it('returns unique permissions from overlapping roles', function () {
+    $this->testUser->givePermissionTo('edit-articles');
+    $this->testUserRole->givePermissionTo('edit-articles');
+    $this->testUser->assignRole('testRole');
+    $this->testUser->assignRole('testRole2');
+    app(Role::class)->findByName('testRole2')->givePermissionTo('edit-articles');
+
+    expect($this->testUser->getAllPermissions()->pluck('name')->all())->toEqual(['edit-articles']);
+    expect($this->testUser->getPermissionsViaRoles()->pluck('name')->all())->toEqual(['edit-articles']);
 });
