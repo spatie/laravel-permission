@@ -35,11 +35,15 @@ trait HasRoles
 
             $teams = app(PermissionRegistrar::class)->teams;
             app(PermissionRegistrar::class)->teams = false;
-            $model->roles()->detach();
-            if ($model instanceof Permission) {
-                $model->users()->detach();
+
+            try {
+                $model->roles()->detach();
+                if ($model instanceof Permission) {
+                    $model->users()->detach();
+                }
+            } finally {
+                app(PermissionRegistrar::class)->teams = $teams;
             }
-            app(PermissionRegistrar::class)->teams = $teams;
         });
     }
 

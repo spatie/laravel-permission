@@ -3,6 +3,7 @@
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\MorphPivot;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Spatie\Permission\Contracts\Permission;
@@ -1051,3 +1052,22 @@ it('can eagerly load disabled teams without migrating team columns', function (b
     expect(User::whereDoesntHave('teams')->get()->modelKeys())
         ->toEqualCanonicalizing([$this->testUser->getKey(), $otherUser->getKey()]);
 })->with(['default models' => false, 'custom UUID models' => true]);
+
+it('restores the teams flag when deleting assignments fails', function (string $modelType) {
+    $this->setUpTeams();
+    $this->testUserRole->givePermissionTo($this->testUserPermission);
+    $this->testUser->assignRole($this->testUserRole);
+
+    $model = match ($modelType) {
+        'user' => $this->testUser,
+        'role' => $this->testUserRole,
+        'permission' => $this->testUserPermission,
+    };
+    $table = config('permission.table_names.'.($modelType === 'user' ? 'model_has_roles' : 'role_has_permissions'));
+
+    DB::unprepared("CREATE TRIGGER reject_assignment_delete BEFORE DELETE ON {$table} BEGIN SELECT RAISE(ABORT, 'delete rejected'); END");
+
+    expect(fn () => $model->delete())->toThrow(QueryException::class);
+
+    expect(app(PermissionRegistrar::class)->teams)->toBeTrue();
+})->with(['user', 'role', 'permission']);
