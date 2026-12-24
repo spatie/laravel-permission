@@ -135,9 +135,6 @@ class PermissionRegistrar
     public function registerPermissions(Gate $gate): bool
     {
         $gate->before(function (Authorizable $user, string $ability, array &$args = []) {
-            // Only a configured guard name may be consumed as the guard argument.
-            // Any other string is an argument for the ability/policy itself
-            // (e.g. a slug) and must be left in $args untouched.
             if (is_string($args[0] ?? null) && array_key_exists($args[0], config('auth.guards') ?? [])) {
                 $guard = array_shift($args);
             }

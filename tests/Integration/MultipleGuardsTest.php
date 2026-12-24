@@ -90,20 +90,15 @@ it('can honour guardName function on model for overriding guard name property', 
     expect($user->checkPermissionTo('do_jwt', 'web'))->toBeFalse();
 });
 
-it('does not consume a non-guard string argument meant for the ability', function () {
+it('checks package permissions on the default guard with non-guard string arguments', function () {
     app(Gate::class)->define('publish-post', function ($user, string $slug, string $locale = 'en') {
         return $slug === 'hello-world' && $locale === 'en';
     });
 
-    // 'hello-world' is not a configured guard, so it must reach the ability
-    // callback instead of being treated as a guard name.
     expect($this->testUser->can('publish-post', 'hello-world'))->toBeTrue();
     expect($this->testUser->can('publish-post', ['hello-world', 'fr']))->toBeFalse();
     expect($this->testUser->can('publish-post', 'some-other-post'))->toBeFalse();
 
-    // A permission the user holds on the default guard must still be granted
-    // when a non-guard string argument follows it, rather than being looked
-    // up under that string as if it were a guard.
     $this->testUser->givePermissionTo('edit-articles');
 
     expect($this->testUser->can('edit-articles', 'hello-world'))->toBeTrue();
@@ -118,7 +113,5 @@ it('still treats a configured guard name as the guard argument', function () {
 
     expect($this->testUser->can('do_that', 'api'))->toBeTrue();
     expect($this->testUser->can('do_that', 'web'))->toBeFalse();
-    // An unconfigured string is not a guard, so the check falls back to the
-    // default guard, where this permission does not exist.
     expect($this->testUser->can('do_that', 'not-a-guard'))->toBeFalse();
 });
