@@ -1051,3 +1051,13 @@ it('can eagerly load disabled teams without migrating team columns', function (b
     expect(User::whereDoesntHave('teams')->get()->modelKeys())
         ->toEqualCanonicalizing([$this->testUser->getKey(), $otherUser->getKey()]);
 })->with(['default models' => false, 'custom UUID models' => true]);
+
+it('can check all and exact roles by id', function () {
+    $this->testUser->assignRole($this->testUserRole);
+    $this->testUser->assignRole('testRole2');
+    $ids = $this->testUser->roles->pluck('id')->all();
+
+    expect($this->testUser->hasAllRoles($ids))->toBeTrue();
+    expect($this->testUser->hasExactRoles($ids))->toBeTrue();
+    expect($this->testUser->hasAllRoles([...$ids, 999999]))->toBeFalse();
+});
