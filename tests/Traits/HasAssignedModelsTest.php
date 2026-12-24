@@ -386,3 +386,16 @@ it('rolls back all assignment changes when a later model group fails to sync', f
 
     expect($connection->table(Config::modelHasRolesTable())->get())->toEqual($assignments);
 })->with([false, true])->with([false, true]);
+
+it('does not duplicate models when the same id is given as int and string', function () {
+    $user1 = User::create(['email' => 'user1@test.com']);
+
+    $this->testUserRole->assignToModels([$user1->getKey(), (string) $user1->getKey()]);
+    $this->testUserRole->syncModels([(string) $user1->getKey(), $user1->getKey()]);
+
+    $count = DB::table(Config::modelHasRolesTable())
+        ->where(app(PermissionRegistrar::class)->pivotRole, $this->testUserRole->getKey())
+        ->count();
+
+    expect($count)->toBe(1);
+});
