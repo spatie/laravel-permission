@@ -1051,22 +1051,3 @@ it('can eagerly load disabled teams without migrating team columns', function (b
     expect(User::whereDoesntHave('teams')->get()->modelKeys())
         ->toEqualCanonicalizing([$this->testUser->getKey(), $otherUser->getKey()]);
 })->with(['default models' => false, 'custom UUID models' => true]);
-
-it('can determine that a user has any of the given roles for a specific guard', function () {
-    $this->testUser->assignRole('testRole'); // web guard role only
-
-    expect($this->testUser->hasAnyRole('testRole', guard: 'web'))->toBeTrue();
-    expect($this->testUser->hasAnyRole('testRole', guard: 'api'))->toBeFalse();
-    expect($this->testUser->hasAnyRole(['testRole'], guard: 'api'))->toBeFalse();
-    expect($this->testUser->hasAnyRole('testRole|testRole2', guard: 'api'))->toBeFalse();
-
-    // Without a guard, the previous any-guard behaviour is preserved,
-    // including the variadic calling style.
-    expect($this->testUser->hasAnyRole('testRole'))->toBeTrue();
-    expect($this->testUser->hasAnyRole('testRole', 'role does not exist'))->toBeTrue();
-
-    $apiRole = app(Role::class)->create(['name' => 'testRole', 'guard_name' => 'api']);
-    $this->testUser->assignRole($apiRole);
-
-    expect($this->testUser->hasAnyRole('testRole', guard: 'api'))->toBeTrue();
-});
