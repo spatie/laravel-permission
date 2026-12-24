@@ -2,6 +2,36 @@
 
 All notable changes to `laravel-permission` will be documented in this file
 
+## 8.6.7 - 2026-12-24
+
+### Fixed
+
+- Keep wildcard permission indexes separate per team and invalidate them after role-side model assignments change (#3021, #3029).
+- Reload direct permissions before granting permissions with teams enabled, so switching teams does not reuse stale assignments (#3018).
+- Support renamed roles tables in the teams upgrade migration stub (#3014).
+- Restore the teams setting when a database error interrupts model deletion (#3024).
+- Make `syncRoles()` and `syncPermissions()` roll back their database changes if attaching assignments or an event listener fails (#3030).
+- Check existing role-side assignments without excluding soft-deleted models, and deduplicate integer/string forms of the same model ID (#3019, #3022).
+- Avoid duplicate role and permission assignments made before a model is saved, while preserving the team selected for each assignment (#3020).
+- Treat integer-backed role enums as IDs consistently, including `hasAllRoles()` and `hasExactRoles()` (#3011, #3026).
+- Return each permission once from `getPermissionsViaRoles()` when roles overlap (#3025).
+- Respect supported permission guard namespaces in middleware and Blade directives, while keeping shared web permissions usable through other authentication guards (#3027).
+- Consume a Gate argument as a guard only when it names a configured authentication guard (#3031).
+- Resolve permission names and IDs in revocation arrays against the model's default permission guard, while retaining explicitly supplied permission models and ignoring missing array entries (#3032).
+
+### Compatibility notes
+
+- When switching teams, continue to clear loaded `roles` and `permissions` relations as documented. Role-side assignment methods clear the roles relation on model instances passed to them; separately loaded instances still need refreshing.
+- Integer-backed enums represent IDs. Numeric strings remain names; use string-backed enums for names.
+- Middleware and Blade checks now distinguish separate permission namespaces when the same user model supports multiple guards. Models configured to share one permission guard retain that setup.
+- Sync events still fire in their existing order, now inside the database transaction. A rollback restores database assignments, but cannot undo external effects performed by event listeners. Refresh loaded relations after a failed sync before reusing the model.
+- The migration fix updates the published stub, not migrations already copied into an application. Replace an unrun published teams migration with the updated version. If an earlier attempt partially changed the schema, restore the database to its pre-migration state before retrying.
+- `Role::users()` and `Permission::users()` keep their existing cross-team behavior. Dependency requirements are unchanged.
+
+Thanks to @imabbas8, @arnavsharma93 and @jinwovo for the contributions.
+
+**Full changelog**: https://github.com/spatie/laravel-permission/compare/8.6.6...8.6.7
+
 ## 8.6.6 - 2026-12-23
 
 ### Fixed
