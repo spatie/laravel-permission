@@ -1051,3 +1051,11 @@ it('can eagerly load disabled teams without migrating team columns', function (b
     expect(User::whereDoesntHave('teams')->get()->modelKeys())
         ->toEqualCanonicalizing([$this->testUser->getKey(), $otherUser->getKey()]);
 })->with(['default models' => false, 'custom UUID models' => true]);
+
+it('restores the teams flag after deleting a model', function () {
+    app(PermissionRegistrar::class)->teams = true;
+
+    $this->testUser->delete();
+
+    expect(app(PermissionRegistrar::class)->teams)->toBeTrue();
+});

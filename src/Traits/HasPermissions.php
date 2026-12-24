@@ -38,13 +38,17 @@ trait HasPermissions
 
             $teams = app(PermissionRegistrar::class)->teams;
             app(PermissionRegistrar::class)->teams = false;
-            if (! $model instanceof Permission) {
-                $model->permissions()->detach();
+
+            try {
+                if (! $model instanceof Permission) {
+                    $model->permissions()->detach();
+                }
+                if ($model instanceof Role) {
+                    $model->users()->detach();
+                }
+            } finally {
+                app(PermissionRegistrar::class)->teams = $teams;
             }
-            if ($model instanceof Role) {
-                $model->users()->detach();
-            }
-            app(PermissionRegistrar::class)->teams = $teams;
         });
     }
 
