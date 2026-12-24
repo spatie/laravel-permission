@@ -351,7 +351,6 @@ trait HasRoles
         if ($roles instanceof BackedEnum) {
             $roles = $roles->value;
 
-            // int backed enums hold role ids, as in assignRole()
             if (is_int($roles)) {
                 return $this->hasRole($roles, $guard);
             }
@@ -423,13 +422,13 @@ trait HasRoles
     {
         $this->loadMissing('roles');
 
-        $roles = $roles instanceof BackedEnum && is_int($roles->value) ? [$roles] : enum_value($roles);
+        $roles = enum_value($roles);
 
         if (is_string($roles) && str_contains($roles, '|')) {
             $roles = $this->convertPipeToArray($roles);
         }
 
-        if (is_string($roles)) {
+        if (is_string($roles) || is_int($roles)) {
             return $this->hasRole($roles, $guard);
         }
 
@@ -437,9 +436,11 @@ trait HasRoles
             return $this->hasRole($roles, $guard);
         }
 
-        // int backed enums hold role ids, so they cannot be compared with role names
-        [$enumIds, $roles] = collect()->make($roles)
-            ->partition(fn ($role) => $role instanceof BackedEnum && is_int($role->value));
+        $roles = collect()->make($roles);
+
+        if ($roles->contains(fn ($role) => is_int(enum_value($role)) || PermissionRegistrar::isUid(enum_value($role)))) {
+            return $roles->every(fn ($role) => $this->hasRole($role, $guard));
+        }
 
         $roles = $roles->map(fn ($role) => $role instanceof Role ? $role->name : enum_value($role));
 
@@ -449,8 +450,7 @@ trait HasRoles
 
         $roleNames = $roleNames->transform(fn ($roleName) => enum_value($roleName));
 
-        return $enumIds->every(fn ($role) => $this->hasRole($role, $guard))
-            && $roles->intersect($roleNames) == $roles;
+        return $roles->intersect($roleNames) == $roles;
     }
 
     /**
