@@ -342,6 +342,7 @@ trait HasPermissions
 
         return $this->loadMissing('roles', 'roles.permissions')
             ->roles->flatMap(fn ($role) => $role->permissions)
+            ->unique(fn ($permission) => $permission->getKey())
             ->sort()->values();
     }
 
