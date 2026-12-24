@@ -106,3 +106,5 @@ The following methods of this package support passing `BackedEnum` parameters di
     $user->hasExactRoles([RolesEnum::WRITER, RolesEnum::EDITOR, RolesEnum::MANAGER]);
 
 ```
+
+When you assign, remove or check roles and permissions with these methods, the value of an `int` backed enum is treated as an ID, not as a name. Use a `string` backed enum for names.
