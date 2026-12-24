@@ -112,6 +112,13 @@ class Guard
         return $possible_guards->first() ?: $default;
     }
 
+    public static function getPermissionGuard(object $user, ?string $guard): ?string
+    {
+        return static::getNames($user instanceof Model ? $user : $user::class)->contains($guard)
+            ? $guard
+            : null;
+    }
+
     /**
      * Lookup a passport guard
      */

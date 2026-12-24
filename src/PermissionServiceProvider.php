@@ -71,7 +71,7 @@ class PermissionServiceProvider extends PackageServiceProvider
         }
 
         $user = auth($guard)->user();
-        $permissionGuard = Guard::getNames($user)->contains($guard) ? $guard : null;
+        $permissionGuard = Guard::getPermissionGuard($user, $guard);
         $method = $method === 'hasAnyRole' ? 'hasRole' : $method;
 
         return $user->{$method}($role, $permissionGuard);

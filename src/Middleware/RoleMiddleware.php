@@ -29,12 +29,12 @@ class RoleMiddleware
             throw UnauthorizedException::notLoggedIn();
         }
 
-        if (! method_exists($user, 'hasAnyRole')) {
+        if (! method_exists($user, 'hasRole')) {
             throw UnauthorizedException::missingTraitHasRoles($user);
         }
 
         $roles = explode('|', self::parseRolesToString($role));
-        $permissionGuard = Guard::getNames($user)->contains($guard) ? $guard : null;
+        $permissionGuard = Guard::getPermissionGuard($user, $guard);
 
         if (! $user->hasRole($roles, $permissionGuard)) {
             throw UnauthorizedException::forRoles($roles);
