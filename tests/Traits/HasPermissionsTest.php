@@ -401,25 +401,21 @@ it('revoking a permission model in an array revokes that exact guard', function 
     expect($this->testUser->fresh()->permissions->pluck('guard_name')->all())->toBe(['web']);
 });
 
-it('throws when revoking an array containing a missing permission', function () {
+it('ignores missing entries when revoking an array', function () {
     $this->testUser->givePermissionTo(['edit-articles', 'edit-news']);
 
-    expect(fn () => $this->testUser->revokePermissionTo(['edit-articles', 'does-not-exist']))
-        ->toThrow(PermissionDoesNotExist::class);
+    $this->testUser->revokePermissionTo(['edit-articles', 'does-not-exist', 999999]);
 
-    // Nothing is revoked when resolution fails.
     expect($this->testUser->fresh()->getPermissionNames()->sort()->values()->all())
-        ->toBe(['edit-articles', 'edit-news']);
+        ->toBe(['edit-news']);
 });
 
-it('throws when revoking an array containing an id from another guard', function () {
+it('ignores ids from another guard when revoking an array', function () {
     $apiPermission = app(Permission::class)::create(['name' => 'api-only', 'guard_name' => 'api']);
 
     $this->testUser->givePermissionTo($apiPermission);
 
-    // Ids in an array resolve on the default guard, like the scalar path.
-    expect(fn () => $this->testUser->revokePermissionTo([$apiPermission->getKey()]))
-        ->toThrow(PermissionDoesNotExist::class);
+    $this->testUser->revokePermissionTo([$apiPermission->getKey()]);
 
     expect($this->testUser->fresh()->hasDirectPermission($apiPermission))->toBeTrue();
 });
