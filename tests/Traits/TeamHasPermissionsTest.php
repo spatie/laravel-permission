@@ -924,3 +924,17 @@ it('can scope users on different teams', function () {
     expect($scopedUsers1Team1->count())->toEqual(1);
     expect($scopedUsers2Team1->count())->toEqual(0);
 });
+
+it('does not reuse the wildcard index from another team', function () {
+    app('config')->set('permission.enable_wildcard_permission', true);
+
+    $permission = app(Permission::class)->create(['name' => 'posts.*']);
+
+    setPermissionsTeamId(1);
+    $this->testUser->givePermissionTo($permission);
+    expect($this->testUser->hasPermissionTo('posts.create'))->toBeTrue();
+
+    setPermissionsTeamId(2);
+    $this->testUser->unsetRelation('permissions')->unsetRelation('roles');
+    expect($this->testUser->hasPermissionTo('posts.create'))->toBeFalse();
+});

@@ -172,11 +172,15 @@ class PermissionRegistrar
 
     public function getWildcardPermissionIndex(Model $record): array
     {
-        if (isset($this->wildcardPermissionsIndex[$record::class][$record->getKey()])) {
-            return $this->wildcardPermissionsIndex[$record::class][$record->getKey()];
+        // Permissions differ per team, so the index must be keyed by team too;
+        // otherwise a check after switching teams reuses the previous team's index.
+        $teamId = $this->teams ? (string) $this->getPermissionsTeamId() : '';
+
+        if (isset($this->wildcardPermissionsIndex[$record::class][$record->getKey()][$teamId])) {
+            return $this->wildcardPermissionsIndex[$record::class][$record->getKey()][$teamId];
         }
 
-        return $this->wildcardPermissionsIndex[$record::class][$record->getKey()] = app($record->getWildcardClass(), ['record' => $record])->getIndex();
+        return $this->wildcardPermissionsIndex[$record::class][$record->getKey()][$teamId] = app($record->getWildcardClass(), ['record' => $record])->getIndex();
     }
 
     /**
