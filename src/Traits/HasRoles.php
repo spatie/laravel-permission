@@ -360,6 +360,10 @@ trait HasRoles
         if ($roles instanceof BackedEnum) {
             $roles = $roles->value;
 
+            if (is_int($roles)) {
+                return $this->hasRole($roles, $guard);
+            }
+
             return $this->roles
                 ->when($guard, fn ($q) => $q->where('guard_name', $guard))
                 ->pluck('name')
@@ -433,7 +437,7 @@ trait HasRoles
             $roles = $this->convertPipeToArray($roles);
         }
 
-        if (is_string($roles)) {
+        if (is_string($roles) || is_int($roles)) {
             return $this->hasRole($roles, $guard);
         }
 
@@ -441,7 +445,13 @@ trait HasRoles
             return $this->hasRole($roles, $guard);
         }
 
-        $roles = collect()->make($roles)->map(fn ($role) => $role instanceof Role ? $role->name : enum_value($role));
+        $roles = collect()->make($roles);
+
+        if ($roles->contains(fn ($role) => is_int(enum_value($role)) || PermissionRegistrar::isUid(enum_value($role)))) {
+            return $roles->every(fn ($role) => $this->hasRole($role, $guard));
+        }
+
+        $roles = $roles->map(fn ($role) => $role instanceof Role ? $role->name : enum_value($role));
 
         $roleNames = $guard
             ? $this->roles->where('guard_name', $guard)->pluck('name')
