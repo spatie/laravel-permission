@@ -96,6 +96,15 @@ it('can assign and remove a role using enums', function () {
     expect($this->testUser->hasRole($enum1))->toBeFalse();
 });
 
+it('can check all and exact roles using role models with enum names', function () {
+    $role = app(RoleContract::class)->findOrCreate(TestRolePermissionsEnum::CastedEnum1->value, 'web');
+
+    $this->testUser->assignRole($role);
+
+    expect($this->testUser->hasAllRoles([$role]))->toBeTrue();
+    expect($this->testUser->hasExactRoles($role))->toBeTrue();
+});
+
 it('can scope a role using enums', function () {
     $enum1 = TestRolePermissionsEnum::UserManager;
     $enum2 = TestRolePermissionsEnum::Writer;

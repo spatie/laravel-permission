@@ -115,6 +115,8 @@ $user->hasExactRoles(Role::all());
 The `assignRole`, `hasRole`, `hasAnyRole`, `hasAllRoles`, `hasExactRoles`  and `removeRole` functions can accept a
  string, a `\Spatie\Permission\Models\Role` object or an `\Illuminate\Support\Collection` object.
 
+A string is compared with the names of the user's roles. A `Role` object only matches that role, not a role of another guard or team with the same name.
+
 
 ## Assigning Permissions to Roles
 

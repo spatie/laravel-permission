@@ -939,6 +939,19 @@ it('can assign same and different roles on same user different teams', function 
     expect($this->testUser->hasRole($testRole4NoTeam))->toBeTrue(); // global role team=null
 });
 
+it('does not match a role model from another team with the same name when checking all or exact roles', function () {
+    $team1Role = app(Role::class)->create(['name' => 'manager', 'team_test_id' => 1]);
+    $team2Role = app(Role::class)->create(['name' => 'manager', 'team_test_id' => 2]);
+
+    setPermissionsTeamId(1);
+    $this->testUser->assignRole($team1Role);
+
+    expect($this->testUser->hasAllRoles([$team1Role]))->toBeTrue();
+    expect($this->testUser->hasExactRoles($team1Role))->toBeTrue();
+    expect($this->testUser->hasAllRoles([$team2Role]))->toBeFalse();
+    expect($this->testUser->hasExactRoles($team2Role))->toBeFalse();
+});
+
 it('can sync or remove roles without detach on different teams', function () {
     app(Role::class)->create(['name' => 'testRole3', 'team_test_id' => 2]);
 

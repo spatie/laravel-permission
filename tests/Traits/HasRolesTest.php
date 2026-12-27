@@ -914,6 +914,27 @@ it('respects the guard when checking role models', function (?string $guard, boo
     'different guard' => ['admin', false],
 ]);
 
+it('does not match a role model from another guard with the same name when checking all or exact roles', function () {
+    $webRole = app(Role::class)->create(['name' => 'manager', 'guard_name' => 'web']);
+    $adminRole = app(Role::class)->create(['name' => 'manager', 'guard_name' => 'admin']);
+
+    $this->testUser->assignRole($webRole);
+
+    expect($this->testUser->hasAllRoles([$webRole]))->toBeTrue();
+    expect($this->testUser->hasExactRoles($webRole))->toBeTrue();
+
+    expect($this->testUser->hasAllRoles([$adminRole]))->toBeFalse();
+    expect($this->testUser->hasAllRoles(collect([$webRole, $adminRole])))->toBeFalse();
+    expect($this->testUser->hasExactRoles($adminRole))->toBeFalse();
+    expect($this->testUser->hasExactRoles([$adminRole]))->toBeFalse();
+
+    $this->testUser->assignRole('testRole');
+
+    expect($this->testUser->hasAllRoles([$webRole, 'testRole']))->toBeTrue();
+    expect($this->testUser->hasExactRoles(['testRole', $webRole]))->toBeTrue();
+    expect($this->testUser->hasExactRoles(['testRole', $adminRole]))->toBeFalse();
+});
+
 it('can check against any multiple roles using multiple arguments', function () {
     $this->testUser->assignRole('testRole');
 
