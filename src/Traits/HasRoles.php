@@ -452,7 +452,13 @@ trait HasRoles
             return $roles->every(fn ($role) => $this->hasRole($role, $guard));
         }
 
-        $roles = $roles->map(fn ($role) => $role instanceof Role ? $role->name : enum_value($role));
+        [$roleModels, $roles] = $roles->partition(fn ($role) => $role instanceof Role);
+
+        if (! $roleModels->every(fn ($role) => $this->hasRole($role, $guard))) {
+            return false;
+        }
+
+        $roles = $roles->map(fn ($role) => enum_value($role));
 
         $roleNames = $guard
             ? $this->roles->where('guard_name', $guard)->pluck('name')
@@ -476,16 +482,11 @@ trait HasRoles
             $roles = $this->convertPipeToArray($roles);
         }
 
-        if (is_string($roles)) {
+        if (is_string($roles) || $roles instanceof Role) {
             $roles = [$roles];
         }
 
-        if ($roles instanceof Role) {
-            $roles = [$roles->name];
-        }
-
-        $roles = collect()->make($roles)->map(fn ($role) => $role instanceof Role ? $role->name : $role
-        );
+        $roles = collect()->make($roles);
 
         $assignedRoles = $guard ? $this->roles->where('guard_name', $guard) : $this->roles;
 
