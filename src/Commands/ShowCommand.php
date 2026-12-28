@@ -9,6 +9,8 @@ use Spatie\Permission\Contracts\Role as RoleContract;
 use Spatie\Permission\Support\Config;
 use Symfony\Component\Console\Helper\TableCell;
 
+use function Illuminate\Support\enum_value;
+
 class ShowCommand extends Command
 {
     protected $signature = 'permission:show
@@ -40,7 +42,7 @@ class ShowCommand extends Command
                 ->with('permissions')
                 ->when($teamsEnabled, fn ($q) => $q->orderBy($team_key))
                 ->orderBy('name')->get()->mapWithKeys(fn ($role) => [
-                    $role->name.'_'.($teamsEnabled ? ($role->$team_key ?: '') : '') => [
+                    enum_value($role->name).'_'.($teamsEnabled ? ($role->$team_key ?: '') : '') => [
                         'permissions' => $role->permissions->pluck($permissionClass->getKeyName()),
                         $team_key => $teamsEnabled ? $role->$team_key : null,
                     ],
