@@ -8,6 +8,8 @@ use Spatie\Permission\Contracts\Permission as PermissionContract;
 use Spatie\Permission\Contracts\Role as RoleContract;
 use Spatie\Permission\PermissionRegistrar;
 
+use function Illuminate\Support\enum_value;
+
 class CreateRoleCommand extends Command
 {
     protected $signature = 'permission:create-role
@@ -34,14 +36,15 @@ class CreateRoleCommand extends Command
         $role = $roleClass::findOrCreate($this->argument('name'), $this->argument('guard'));
         setPermissionsTeamId($teamIdAux);
 
+        $roleName = enum_value($role->name);
         $teams_key = $permissionRegistrar->teamsKey;
         if ($permissionRegistrar->teams && $this->option('team-id') && is_null($role->$teams_key)) {
-            $this->warn("Role `{$role->name}` already exists on the global team; argument --team-id has no effect");
+            $this->warn("Role `{$roleName}` already exists on the global team; argument --team-id has no effect");
         }
 
         $role->givePermissionTo($this->makePermissions($this->argument('permissions')));
 
-        $this->info("Role `{$role->name}` ".($role->wasRecentlyCreated ? 'created' : 'updated'));
+        $this->info("Role `{$roleName}` ".($role->wasRecentlyCreated ? 'created' : 'updated'));
 
         return self::SUCCESS;
     }

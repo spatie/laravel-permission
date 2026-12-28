@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
+use Spatie\Permission\Tests\TestSupport\TestModels\TestRolePermissionsEnum;
 use Spatie\Permission\Tests\TestSupport\TestModels\User;
 
 it('can create a role', function (?int $teamId) {
@@ -314,6 +315,25 @@ it('can assign role to user', function () {
     expect(Role::where('name', 'testRole')->get())->toHaveCount(1);
     expect($user->roles)->toHaveCount(1);
     expect($user->hasRole('testRole'))->toBeTrue();
+});
+
+it('can create, assign and show a role whose name is cast to an enum', function () {
+    $this->setUpCustomModels();
+
+    $name = TestRolePermissionsEnum::CastedEnum1->value;
+
+    Artisan::call('permission:create-role', ['name' => $name]);
+    expect(Artisan::output())->toContain("Role `{$name}` created");
+
+    Artisan::call('permission:assign-role', [
+        'name' => $name,
+        'userId' => $this->testUser->id,
+        'userModelNamespace' => User::class,
+    ]);
+    expect(Artisan::output())->toContain("Role `{$name}` assigned to user ID {$this->testUser->id} successfully.");
+
+    Artisan::call('permission:show', ['guard' => 'web']);
+    expect(Artisan::output())->toContain($name);
 });
 
 it('fails to assign role when user not found', function () {

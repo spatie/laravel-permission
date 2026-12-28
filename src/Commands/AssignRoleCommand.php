@@ -6,6 +6,8 @@ use Illuminate\Console\Command;
 use Spatie\Permission\Contracts\Role as RoleContract;
 use Spatie\Permission\PermissionRegistrar;
 
+use function Illuminate\Support\enum_value;
+
 class AssignRoleCommand extends Command
 {
     protected $signature = 'permission:assign-role
@@ -57,7 +59,7 @@ class AssignRoleCommand extends Command
 
         setPermissionsTeamId($teamIdAux);
 
-        $this->info("Role `{$role->name}` assigned to user ID {$userId} successfully.");
+        $this->info('Role `'.enum_value($role->name)."` assigned to user ID {$userId} successfully.");
 
         return self::SUCCESS;
     }
