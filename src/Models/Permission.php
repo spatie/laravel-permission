@@ -103,8 +103,10 @@ class Permission extends Model implements PermissionContract
     public static function findByName(BackedEnum|string $name, ?string $guardName = null): PermissionContract
     {
         $name = enum_value($name);
+        $legacyGuardName = $guardName === null ? Guard::getLegacyDefaultName(static::class) : null;
         $guardName ??= Guard::getDefaultName(static::class);
-        $permission = static::getPermission(['name' => $name, 'guard_name' => $guardName]);
+        $permission = static::getPermission(['name' => $name, 'guard_name' => $guardName])
+            ?? ($legacyGuardName ? static::getPermission(['name' => $name, 'guard_name' => $legacyGuardName]) : null);
         if (! $permission) {
             throw PermissionDoesNotExist::create($name, $guardName);
         }
@@ -121,8 +123,10 @@ class Permission extends Model implements PermissionContract
      */
     public static function findById(int|string $id, ?string $guardName = null): PermissionContract
     {
+        $legacyGuardName = $guardName === null ? Guard::getLegacyDefaultName(static::class) : null;
         $guardName ??= Guard::getDefaultName(static::class);
-        $permission = static::getPermission([(new static)->getKeyName() => $id, 'guard_name' => $guardName]);
+        $permission = static::getPermission([(new static)->getKeyName() => $id, 'guard_name' => $guardName])
+            ?? ($legacyGuardName ? static::getPermission([(new static)->getKeyName() => $id, 'guard_name' => $legacyGuardName]) : null);
 
         if (! $permission) {
             throw PermissionDoesNotExist::withId($id, $guardName);
@@ -139,8 +143,10 @@ class Permission extends Model implements PermissionContract
     public static function findOrCreate(BackedEnum|string $name, ?string $guardName = null): PermissionContract
     {
         $name = enum_value($name);
+        $legacyGuardName = $guardName === null ? Guard::getLegacyDefaultName(static::class) : null;
         $guardName ??= Guard::getDefaultName(static::class);
-        $permission = static::getPermission(['name' => $name, 'guard_name' => $guardName]);
+        $permission = static::getPermission(['name' => $name, 'guard_name' => $guardName])
+            ?? ($legacyGuardName ? static::getPermission(['name' => $name, 'guard_name' => $legacyGuardName]) : null);
 
         if (! $permission) {
             return static::query()->create(['name' => $name, 'guard_name' => $guardName]);

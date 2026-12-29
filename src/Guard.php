@@ -109,7 +109,53 @@ class Guard
             return $default;
         }
 
-        return $possible_guards->first() ?: $default;
+        if ($possible_guards->isNotEmpty()) {
+            return $possible_guards->first();
+        }
+
+        return static::getDefaultNameForUnmappedClass($class, $default);
+    }
+
+    /**
+     * The guard older versions picked for a role or permission looked up without a guard name, when it
+     * differs from getDefaultName(). Lookups try it second, so rows created with it are still found.
+     */
+    public static function getLegacyDefaultName(string|Model $class): ?string
+    {
+        $default = config('auth.defaults.guard');
+
+        if (static::getNames($class)->isNotEmpty() || $default === static::getDefaultName($class)) {
+            return null;
+        }
+
+        return $default;
+    }
+
+    /**
+     * Roles and permissions do not belong to a guard's provider. When the default guard has no
+     * provider either (like Sanctum's), keep it only if some user model can use it. Otherwise
+     * use the guard the first user model resolves to, so new roles can be assigned to users.
+     */
+    protected static function getDefaultNameForUnmappedClass(string|Model $class, string $default): string
+    {
+        if (static::getModelForGuard($default) !== null) {
+            return $default;
+        }
+
+        $class = is_object($class) ? $class::class : $class;
+
+        $userGuards = collect(config('auth.guards'))
+            ->keys()
+            ->map(fn ($guard) => static::getModelForGuard($guard))
+            ->filter(fn ($model) => $model !== null && $model !== $class)
+            ->unique()
+            ->map(fn ($model) => static::getNames($model));
+
+        if ($userGuards->isEmpty() || $userGuards->contains(fn ($guards) => $guards->contains($default))) {
+            return $default;
+        }
+
+        return $userGuards->first()->first() ?? $default;
     }
 
     public static function getPermissionGuard(object $user, ?string $guard): ?string
