@@ -118,9 +118,11 @@ class Role extends Model implements RoleContract
     public static function findByName(BackedEnum|string $name, ?string $guardName = null): RoleContract
     {
         $name = enum_value($name);
+        $legacyGuardName = $guardName === null ? Guard::getLegacyDefaultName(static::class) : null;
         $guardName ??= Guard::getDefaultName(static::class);
 
-        $role = static::findByParam(['name' => $name, 'guard_name' => $guardName]);
+        $role = static::findByParam(['name' => $name, 'guard_name' => $guardName])
+            ?? ($legacyGuardName ? static::findByParam(['name' => $name, 'guard_name' => $legacyGuardName]) : null);
 
         if (! $role) {
             throw RoleDoesNotExist::named($name, $guardName);
@@ -136,9 +138,11 @@ class Role extends Model implements RoleContract
      */
     public static function findById(int|string $id, ?string $guardName = null): RoleContract
     {
+        $legacyGuardName = $guardName === null ? Guard::getLegacyDefaultName(static::class) : null;
         $guardName ??= Guard::getDefaultName(static::class);
 
-        $role = static::findByParam([(new static)->getKeyName() => $id, 'guard_name' => $guardName]);
+        $role = static::findByParam([(new static)->getKeyName() => $id, 'guard_name' => $guardName])
+            ?? ($legacyGuardName ? static::findByParam([(new static)->getKeyName() => $id, 'guard_name' => $legacyGuardName]) : null);
 
         if (! $role) {
             throw RoleDoesNotExist::withId($id, $guardName);
@@ -155,11 +159,13 @@ class Role extends Model implements RoleContract
     public static function findOrCreate(BackedEnum|string $name, ?string $guardName = null): RoleContract
     {
         $name = enum_value($name);
+        $legacyGuardName = $guardName === null ? Guard::getLegacyDefaultName(static::class) : null;
         $guardName ??= Guard::getDefaultName(static::class);
 
         $attributes = ['name' => $name, 'guard_name' => $guardName];
 
-        $role = static::findByParam($attributes);
+        $role = static::findByParam($attributes)
+            ?? ($legacyGuardName ? static::findByParam(['name' => $name, 'guard_name' => $legacyGuardName]) : null);
 
         if (! $role) {
             $registrar = app(PermissionRegistrar::class);
