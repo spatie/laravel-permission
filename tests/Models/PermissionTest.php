@@ -1,8 +1,10 @@
 <?php
 
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Contracts\Permission;
 use Spatie\Permission\Exceptions\PermissionAlreadyExists;
 use Spatie\Permission\Tests\Models\TestPermissionEnum;
+use Spatie\Permission\Tests\TestSupport\TestModels\Manager;
 use Spatie\Permission\Tests\TestSupport\TestModels\User;
 
 it('gets user models using with', function () {
@@ -95,3 +97,18 @@ it('does not treat string "0" as empty when giving permission', function () {
 
     expect($this->testUser->hasPermissionTo('0'))->toBeTrue();
 });
+
+it('can be deleted when its guard has no provider', function (bool $configuredGuard) {
+    if ($configuredGuard) {
+        config()->set('auth.guards.jwt', ['driver' => 'session', 'provider' => null]);
+    }
+
+    $permission = app(Permission::class)->create(['name' => 'edit-invoices', 'guard_name' => 'jwt']);
+    Manager::create(['email' => 'manager@test.com'])->givePermissionTo($permission);
+    $this->testUser->givePermissionTo($this->testUserPermission);
+
+    expect($permission->delete())->toBeTrue();
+
+    expect(app(Permission::class)->whereKey($permission->getKey())->exists())->toBeFalse();
+    expect(DB::table('model_has_permissions')->pluck('permission_test_id')->all())->toEqual([$this->testUserPermission->getKey()]);
+})->with([false, true]);

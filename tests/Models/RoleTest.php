@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Contracts\Role;
 use Spatie\Permission\Exceptions\GuardDoesNotMatch;
 use Spatie\Permission\Exceptions\PermissionDoesNotExist;
@@ -9,6 +10,7 @@ use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
 use Spatie\Permission\Tests\Models\TestRoleEnum;
 use Spatie\Permission\Tests\TestSupport\TestModels\Admin;
+use Spatie\Permission\Tests\TestSupport\TestModels\Manager;
 use Spatie\Permission\Tests\TestSupport\TestModels\RuntimeRole;
 use Spatie\Permission\Tests\TestSupport\TestModels\User;
 
@@ -263,3 +265,18 @@ it('does not treat string "0" as empty when assigning role', function () {
 
     expect($this->testUser->hasRole('0'))->toBeTrue();
 });
+
+it('can be deleted when its guard has no provider', function (bool $configuredGuard) {
+    if ($configuredGuard) {
+        config()->set('auth.guards.jwt', ['driver' => 'session', 'provider' => null]);
+    }
+
+    $role = app(Role::class)->create(['name' => 'partner', 'guard_name' => 'jwt']);
+    Manager::create(['email' => 'manager@test.com'])->assignRole($role);
+    $this->testUser->assignRole($this->testUserRole);
+
+    expect($role->delete())->toBeTrue();
+
+    expect(app(Role::class)->whereKey($role->getKey())->exists())->toBeFalse();
+    expect(DB::table('model_has_roles')->pluck('role_test_id')->all())->toEqual([$this->testUserRole->getKey()]);
+})->with([false, true]);
