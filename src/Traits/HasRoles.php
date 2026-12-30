@@ -39,7 +39,11 @@ trait HasRoles
             try {
                 $model->roles()->detach();
                 if ($model instanceof Permission) {
-                    $model->users()->detach();
+                    // users() needs a model class, which a guard without a provider doesn't have
+                    $model->getConnection()
+                        ->table(Config::modelHasPermissionsTable())
+                        ->where(app(PermissionRegistrar::class)->pivotPermission, $model->getKey())
+                        ->delete();
                 }
             } finally {
                 app(PermissionRegistrar::class)->teams = $teams;
