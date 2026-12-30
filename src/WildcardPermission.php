@@ -84,6 +84,15 @@ class WildcardPermission implements Wildcard
 
         $permission = explode(static::PART_DELIMITER, $permission);
 
+        // A blank part is not a properly formatted permission (buildIndex()
+        // rejects stored names with one), and it must not be satisfied by a
+        // wildcard part: `posts.` is not implied by `posts.*`.
+        foreach ($permission as $part) {
+            if (blank($part)) {
+                return false;
+            }
+        }
+
         return $this->checkIndex($permission, $index[$guardName]);
     }
 
