@@ -28,6 +28,23 @@ it('can check wildcard permission', function () {
     expect($user1->hasPermissionTo('projects.view'))->toBeFalse();
 });
 
+it('does not imply a permission with a blank part from a wildcard', function () {
+    app('config')->set('permission.enable_wildcard_permission', true);
+
+    $user1 = User::create(['email' => 'user1@test.com']);
+
+    $user1->givePermissionTo([
+        Permission::create(['name' => 'posts.*']),
+        Permission::create(['name' => '*.create']),
+    ]);
+
+    expect($user1->hasPermissionTo('posts.create'))->toBeTrue();
+    expect($user1->hasPermissionTo('posts.'))->toBeFalse();
+    expect($user1->hasPermissionTo('posts..create'))->toBeFalse();
+    expect($user1->hasPermissionTo('.create'))->toBeFalse();
+    expect($user1->hasPermissionTo(''))->toBeFalse();
+});
+
 it('can check wildcard permission for a non default guard', function () {
     app('config')->set('permission.enable_wildcard_permission', true);
 
